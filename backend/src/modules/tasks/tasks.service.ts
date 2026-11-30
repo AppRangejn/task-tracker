@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, WorkspaceRole } from '../../generated/prisma/client';
 import { ProjectsService } from '../projects/projects.service';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { WorkspacesService } from '../workspaces/workspaces.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { CreateTaskDto } from './dto/create-task.dto';
@@ -18,6 +19,7 @@ export class TasksService {
     private readonly tasksRepository: TasksRepository,
     private readonly projectsService: ProjectsService,
     private readonly workspacesService: WorkspacesService,
+    private readonly realtimeGateway: RealtimeGateway,
   ) {}
 
   async create(projectId: string, userId: string, dto: CreateTaskDto) {
@@ -33,7 +35,7 @@ export class TasksService {
       );
     }
 
-    return this.tasksRepository.create({
+    const task = await this.tasksRepository.create({
       projectId,
       title: dto.title.trim(),
       description: dto.description?.trim(),
@@ -42,6 +44,9 @@ export class TasksService {
       deadline: dto.dueDate ? new Date(dto.dueDate) : undefined,
       assigneeId: dto.assigneeId,
     });
+
+    this.realtimeGateway.emitTaskCreated(projectId, task);
+    return task;
   }
 
   async findAllByProject(
@@ -121,11 +126,14 @@ export class TasksService {
       ...(dto.assigneeId !== undefined && { assigneeId: dto.assigneeId }),
     };
 
-    return this.tasksRepository.updateWithHistory(
+    const updatedTask = await this.tasksRepository.updateWithHistory(
       taskId,
       updateData,
       historyEntries,
     );
+
+    this.realtimeGateway.emitTaskUpdated(task.projectId, updatedTask);
+    return updatedTask;
   }
 
   async remove(taskId: string, userId: string) {
@@ -146,12 +154,20 @@ export class TasksService {
     }
 
     await this.tasksRepository.delete(taskId);
+    this.realtimeGateway.emitTaskDeleted(task.projectId, taskId);
     return { message: 'Task deleted successfully' };
   }
 
   async addComment(taskId: string, userId: string, dto: CreateCommentDto) {
-    await this.findOne(taskId, userId);
-    return this.tasksRepository.addComment(taskId, userId, dto.content.trim());
+    const task = await this.findOne(taskId, userId);
+    const comment = await this.tasksRepository.addComment(
+      taskId,
+      userId,
+      dto.content.trim(),
+    );
+
+    this.realtimeGateway.emitCommentAdded(task.projectId, taskId, comment);
+    return comment;
   }
 
   async getComments(taskId: string, userId: string) {

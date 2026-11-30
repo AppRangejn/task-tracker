@@ -13,6 +13,7 @@ import { UsersModule } from './modules/users/users.module';
 import { WorkspacesModule } from './modules/workspaces/workspaces.module'
 import { ProjectsModule } from './modules/projects/projects.module'
 import { TasksModule } from './modules/tasks/tasks.module'
+import { RealtimeModule } from './modules/realtime/realtime.module'
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { TasksModule } from './modules/tasks/tasks.module'
     WorkspacesModule,
     ProjectsModule,
     TasksModule,
+    RealtimeModule,
   ],
   providers: [
     {
