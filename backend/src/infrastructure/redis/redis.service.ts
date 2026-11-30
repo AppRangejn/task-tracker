@@ -30,6 +30,10 @@ export class RedisService implements OnModuleDestroy {
     return this.client.get(key);
   }
 
+  async ping(): Promise<string> {
+    return this.client.ping();
+  }
+
   async getAndDelete(key: string): Promise<string | null> {
     return this.client.getdel(key);
   }

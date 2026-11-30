@@ -148,7 +148,7 @@ export class RealtimeGateway
   }
 
   private extractToken(client: Socket): string | null {
-    const authToken = client.handshake.auth?.token;
+    const authToken: unknown = client.handshake.auth?.token;
     if (typeof authToken === 'string' && authToken.length > 0) {
       return authToken.replace(/^Bearer\s+/i, '');
     }

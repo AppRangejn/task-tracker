@@ -23,10 +23,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtPayload) {
-    const user = await this.usersService.findByIdOrThrow(payload.sub).catch(() => null);
+    const user = await this.usersService
+      .findByIdOrThrow(payload.sub)
+      .catch(() => null);
     if (!user) {
       throw new UnauthorizedException('User no longer exists');
     }
-    return user; 
+    return user;
   }
 }

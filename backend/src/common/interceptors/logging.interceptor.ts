@@ -22,7 +22,9 @@ export class LoggingInterceptor implements NestInterceptor {
     return next.handle().pipe(
       tap(() => {
         const duration = Date.now() - startedAt;
-        this.logger.log(`${method} ${originalUrl} ${response.statusCode} - ${duration}ms`);
+        this.logger.log(
+          `${method} ${originalUrl} ${response.statusCode} - ${duration}ms`,
+        );
       }),
     );
   }

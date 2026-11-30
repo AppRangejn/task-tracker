@@ -23,7 +23,6 @@ async function bootstrap() {
     credentials: true,
   });
 
-
   app.setGlobalPrefix('api');
 
   app.useGlobalPipes(
@@ -59,4 +58,4 @@ async function bootstrap() {
   }
 }
 
-bootstrap();
+void bootstrap();

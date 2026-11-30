@@ -8,12 +8,13 @@ import jwtConfig from './config/jwt.config';
 import redisConfig from './config/redis.config';
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
 import { RedisModule } from './infrastructure/redis/redis.module';
+import { HealthController } from './health.controller';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
-import { WorkspacesModule } from './modules/workspaces/workspaces.module'
-import { ProjectsModule } from './modules/projects/projects.module'
-import { TasksModule } from './modules/tasks/tasks.module'
-import { RealtimeModule } from './modules/realtime/realtime.module'
+import { WorkspacesModule } from './modules/workspaces/workspaces.module';
+import { ProjectsModule } from './modules/projects/projects.module';
+import { TasksModule } from './modules/tasks/tasks.module';
+import { RealtimeModule } from './modules/realtime/realtime.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { RealtimeModule } from './modules/realtime/realtime.module'
     TasksModule,
     RealtimeModule,
   ],
+  controllers: [HealthController],
   providers: [
     {
       provide: APP_GUARD,

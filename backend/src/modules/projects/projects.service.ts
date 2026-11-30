@@ -60,7 +60,6 @@ export class ProjectsService {
     return { message: 'Project deleted successfully' };
   }
 
-
   async findByIdOrThrow(projectId: string) {
     const project = await this.projectsRepository.findById(projectId);
     if (!project) {
