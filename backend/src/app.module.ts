@@ -11,6 +11,8 @@ import { RedisModule } from './infrastructure/redis/redis.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { WorkspacesModule } from './modules/workspaces/workspaces.module'
+import { ProjectsModule } from './modules/projects/projects.module'
+import { TasksModule } from './modules/tasks/tasks.module'
 
 @Module({
   imports: [
@@ -29,6 +31,8 @@ import { WorkspacesModule } from './modules/workspaces/workspaces.module'
     UsersModule,
     AuthModule,
     WorkspacesModule,
+    ProjectsModule,
+    TasksModule,
   ],
   providers: [
     {
