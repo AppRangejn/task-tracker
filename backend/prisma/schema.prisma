@@ -102,6 +102,8 @@ model Task {
   history  TaskHistory[]
 
   @@index([projectId, status, assigneeId, priority])
+  @@index([projectId, priority])
+  @@index([projectId, assigneeId])
   @@index([projectId, status, position])
   @@map("tasks")
 }

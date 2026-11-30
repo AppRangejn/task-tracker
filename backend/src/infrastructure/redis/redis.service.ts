@@ -9,8 +9,8 @@ export class RedisService implements OnModuleDestroy {
 
   constructor(private readonly configService: ConfigService) {
     this.client = new Redis({
-      host: this.configService.get<string>('redis.host')!,
-      port: this.configService.get<number>('redis.port')!,
+      host: this.configService.getOrThrow<string>('redis.host'),
+      port: this.configService.getOrThrow<number>('redis.port'),
     });
 
     this.client.on('connect', () => {
@@ -28,6 +28,10 @@ export class RedisService implements OnModuleDestroy {
 
   async get(key: string): Promise<string | null> {
     return this.client.get(key);
+  }
+
+  async getAndDelete(key: string): Promise<string | null> {
+    return this.client.getdel(key);
   }
 
   async del(key: string): Promise<void> {

@@ -141,4 +141,27 @@ export class TasksRepository {
       orderBy: { createdAt: 'asc' },
     });
   }
+
+  async findComment(taskId: string, commentId: string) {
+    return this.prisma.taskComment.findFirst({
+      where: { id: commentId, taskId },
+    });
+  }
+
+  async updateComment(commentId: string, content: string) {
+    return this.prisma.taskComment.update({
+      where: { id: commentId },
+      data: { content },
+      include: {
+        author: { select: safeUserSelect },
+      },
+    });
+  }
+
+  async deleteComment(commentId: string) {
+    return this.prisma.taskComment.delete({
+      where: { id: commentId },
+      select: { id: true },
+    });
+  }
 }

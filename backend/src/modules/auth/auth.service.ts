@@ -20,8 +20,6 @@ interface RefreshPayload {
 
 @Injectable()
 export class AuthService {
-  private readonly refreshTtlSeconds = 7 * 24 * 60 * 60; 
-
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
@@ -81,12 +79,10 @@ export class AuthService {
     }
 
     const redisKey = this.getRefreshKey(payload.sub, payload.jti);
-    const stored = await this.redisService.get(redisKey);
+    const stored = await this.redisService.getAndDelete(redisKey);
     if (!stored) {
       throw new UnauthorizedException('Refresh token revoked or already used');
     }
-
-    await this.redisService.del(redisKey);
 
     const user = await this.usersService.findByIdOrThrow(payload.sub);
     const tokens = await this.generateTokens(user.id, user.email);
@@ -94,22 +90,27 @@ export class AuthService {
   }
 
   async logout(refreshToken: string) {
+    let payload: RefreshPayload;
     try {
-      const payload = await this.jwtService.verifyAsync<RefreshPayload>(
+      payload = await this.jwtService.verifyAsync<RefreshPayload>(
         refreshToken,
         {
           secret: this.configService.getOrThrow<string>('jwt.refreshSecret'),
         },
       );
-      await this.redisService.del(this.getRefreshKey(payload.sub, payload.jti));
     } catch {
+      return { message: 'Logged out successfully' };
     }
+
+    await this.redisService.del(this.getRefreshKey(payload.sub, payload.jti));
     return { message: 'Logged out successfully' };
   }
 
   private async generateTokens(userId: string, email: string) {
     const jti = randomUUID();
 
+    const refreshSecret =
+      this.configService.getOrThrow<string>('jwt.refreshSecret');
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(
         { sub: userId, email },
@@ -123,7 +124,7 @@ export class AuthService {
       this.jwtService.signAsync(
         { sub: userId, email, jti },
         {
-          secret: this.configService.getOrThrow<string>('jwt.refreshSecret'),
+          secret: refreshSecret,
           expiresIn: this.configService.getOrThrow<JwtSignOptions['expiresIn']>(
             'jwt.refreshExpiresIn',
           ),
@@ -131,10 +132,13 @@ export class AuthService {
       ),
     ]);
 
+    const refreshPayload = await this.jwtService.verifyAsync<
+      RefreshPayload & { exp: number }
+    >(refreshToken, { secret: refreshSecret });
     await this.redisService.set(
       this.getRefreshKey(userId, jti),
       '1',
-      this.refreshTtlSeconds,
+      Math.max(1, refreshPayload.exp - Math.floor(Date.now() / 1000)),
     );
 
     return { accessToken, refreshToken };

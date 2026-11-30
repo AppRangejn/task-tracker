@@ -21,7 +21,7 @@ export class CreateTaskDto {
   @IsOptional()
   @IsString()
   @MaxLength(2000)
-  description?: string;
+  description?: string | null;
 
   @ApiPropertyOptional({ enum: TaskStatus, default: TaskStatus.TODO })
   @IsOptional()
@@ -33,10 +33,13 @@ export class CreateTaskDto {
   @IsEnum(TaskPriority)
   priority?: TaskPriority;
 
-  @ApiPropertyOptional({ example: '2026-12-15T18:00:00.000Z' })
+  @ApiPropertyOptional({
+    example: '2026-12-15T18:00:00.000Z',
+    nullable: true,
+  })
   @IsOptional()
   @IsDateString()
-  dueDate?: string;
+  dueDate?: string | null;
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()

@@ -52,9 +52,15 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-task_tracker}?schema=public
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      PORT: ${BACKEND_PORT:-4000}
+      PORT: 4000
     ports:
       - "${BACKEND_PORT:-4000}:4000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "const net = require('node:net'); const socket = net.createConnection(4000, '127.0.0.1'); socket.once('connect', () => { socket.end(); process.exit(0); }); socket.once('error', () => process.exit(1));"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     networks:
       - app_network
 

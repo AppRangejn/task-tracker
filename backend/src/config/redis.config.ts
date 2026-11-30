@@ -1,4 +1,5 @@
 import { registerAs } from '@nestjs/config';
+import { parsePort } from './parse-port';
 
 export default registerAs('redis', () => {
   const host = process.env.REDIS_HOST;
@@ -10,6 +11,6 @@ export default registerAs('redis', () => {
 
   return {
     host,
-    port: parseInt(port, 10),
+    port: parsePort('REDIS_PORT', port),
   };
 });

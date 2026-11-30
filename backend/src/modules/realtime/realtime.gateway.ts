@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import {
@@ -12,6 +12,7 @@ import {
   WsException,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import { isUUID } from 'class-validator';
 import { JwtPayload } from '../auth/strategies/jwt.strategy';
 import { ProjectsService } from '../projects/projects.service';
 
@@ -75,8 +76,8 @@ export class RealtimeGateway
     if (!userId) {
       throw new WsException('Unauthorized');
     }
-    if (!payload?.projectId) {
-      throw new WsException('projectId is required');
+    if (!payload?.projectId || !isUUID(payload.projectId)) {
+      throw new WsException('A valid projectId is required');
     }
 
     try {
@@ -84,8 +85,14 @@ export class RealtimeGateway
         payload.projectId,
         userId,
       );
-    } catch {
-      throw new WsException('Access denied to this project');
+    } catch (error) {
+      if (
+        error instanceof ForbiddenException ||
+        error instanceof NotFoundException
+      ) {
+        throw new WsException('Access denied to this project');
+      }
+      throw error;
     }
 
     const room = this.getProjectRoom(payload.projectId);
@@ -103,8 +110,6 @@ export class RealtimeGateway
     }
     return { event: 'leftProject', data: { projectId: payload?.projectId } };
   }
-
-  
 
   emitTaskCreated(projectId: string, task: unknown) {
     this.server.to(this.getProjectRoom(projectId)).emit('task.created', task);
@@ -124,6 +129,18 @@ export class RealtimeGateway
     this.server
       .to(this.getProjectRoom(projectId))
       .emit('task.comment_added', { taskId, comment });
+  }
+
+  emitCommentUpdated(projectId: string, taskId: string, comment: unknown) {
+    this.server
+      .to(this.getProjectRoom(projectId))
+      .emit('task.comment_updated', { taskId, comment });
+  }
+
+  emitCommentDeleted(projectId: string, taskId: string, commentId: string) {
+    this.server
+      .to(this.getProjectRoom(projectId))
+      .emit('task.comment_deleted', { taskId, commentId });
   }
 
   private getProjectRoom(projectId: string): string {

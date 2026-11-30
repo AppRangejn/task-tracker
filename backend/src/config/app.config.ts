@@ -1,4 +1,5 @@
 import { registerAs } from '@nestjs/config';
+import { parsePort } from './parse-port';
 
 export default registerAs('app', () => {
   const port = process.env.PORT;
@@ -8,9 +9,12 @@ export default registerAs('app', () => {
   if (!port || !nodeEnv || !corsOrigin) {
     throw new Error('PORT, NODE_ENV, and CORS_ORIGIN must be defined in .env');
   }
+  if (!['development', 'production', 'test'].includes(nodeEnv)) {
+    throw new Error('NODE_ENV must be development, production, or test');
+  }
 
   return {
-    port: parseInt(port, 10),
+    port: parsePort('PORT', port),
     nodeEnv,
     corsOrigin,
   };

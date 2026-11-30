@@ -71,7 +71,7 @@ export class TasksController {
   }
 
   @Delete('tasks/:id')
-  @ApiOperation({ summary: 'Видалити задачу (автор або OWNER / ADMIN)' })
+  @ApiOperation({ summary: 'Видалити задачу (тільки OWNER / ADMIN)' })
   remove(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: UserResponseDto,
@@ -96,5 +96,26 @@ export class TasksController {
     @CurrentUser() user: UserResponseDto,
   ) {
     return this.tasksService.getComments(id, user.id);
+  }
+
+  @Patch('tasks/:taskId/comments/:commentId')
+  @ApiOperation({ summary: 'Оновити власний коментар до задачі' })
+  updateComment(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('commentId', ParseUUIDPipe) commentId: string,
+    @CurrentUser() user: UserResponseDto,
+    @Body() dto: CreateCommentDto,
+  ) {
+    return this.tasksService.updateComment(taskId, commentId, user.id, dto);
+  }
+
+  @Delete('tasks/:taskId/comments/:commentId')
+  @ApiOperation({ summary: 'Видалити власний коментар до задачі' })
+  removeComment(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('commentId', ParseUUIDPipe) commentId: string,
+    @CurrentUser() user: UserResponseDto,
+  ) {
+    return this.tasksService.removeComment(taskId, commentId, user.id);
   }
 }

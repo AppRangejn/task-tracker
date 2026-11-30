@@ -8,6 +8,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { UserResponseDto } from '../users/dto/user-response.dto';
 import { AuthService } from './auth.service';
@@ -22,14 +23,18 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @ApiOperation({ summary: 'Реєстрація нового користувача' })
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
   }
 
   @Post('login')
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Вхід у систему (отримання access + refresh токенів)' })
+  @ApiOperation({
+    summary: 'Вхід у систему (отримання access + refresh токенів)',
+  })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }
@@ -43,7 +48,9 @@ export class AuthController {
 
   @Post('logout')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Вихід із системи (видалення refreshToken з Redis)' })
+  @ApiOperation({
+    summary: 'Вихід із системи (видалення refreshToken з Redis)',
+  })
   logout(@Body() dto: RefreshTokenDto) {
     return this.authService.logout(dto.refreshToken);
   }
@@ -51,7 +58,9 @@ export class AuthController {
   @Get('me')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Отримати профіль поточного авторизованого користувача' })
+  @ApiOperation({
+    summary: 'Отримати профіль поточного авторизованого користувача',
+  })
   getMe(@CurrentUser() user: UserResponseDto) {
     return user;
   }

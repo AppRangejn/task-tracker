@@ -64,10 +64,16 @@ export class WorkspacesService {
     actorId: string,
     dto: InviteMemberDto,
   ) {
-    await this.assertRole(workspaceId, actorId, [
+    const actor = await this.assertRole(workspaceId, actorId, [
       WorkspaceRole.OWNER,
       WorkspaceRole.ADMIN,
     ]);
+    const role = dto.role ?? WorkspaceRole.MEMBER;
+    if (role === WorkspaceRole.ADMIN && actor.role !== WorkspaceRole.OWNER) {
+      throw new ForbiddenException(
+        'Only the workspace owner can invite admins',
+      );
+    }
 
     const invitedUser = await this.usersService.findByEmail(dto.email);
     if (!invitedUser) {
@@ -85,7 +91,7 @@ export class WorkspacesService {
     return this.workspacesRepository.addMember(
       workspaceId,
       invitedUser.id,
-      dto.role ?? WorkspaceRole.MEMBER,
+      role,
     );
   }
 
@@ -146,7 +152,6 @@ export class WorkspacesService {
     await this.workspacesRepository.removeMember(workspaceId, targetUserId);
     return { message: 'Member removed successfully' };
   }
-
 
   async assertMember(workspaceId: string, userId: string) {
     const member = await this.workspacesRepository.findMember(
