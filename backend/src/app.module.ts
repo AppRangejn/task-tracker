@@ -9,6 +9,7 @@ import redisConfig from './config/redis.config';
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
 import { RedisModule } from './infrastructure/redis/redis.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { UsersModule } from './modules/users/users.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { AuthModule } from './modules/auth/auth.module';
     ]),
     PrismaModule,
     RedisModule,
+    UsersModule,
     AuthModule,
   ],
   providers: [

@@ -6,8 +6,17 @@ import { UsersRepository } from './users.repository';
 export class UsersService {
   constructor(private readonly usersRepository: UsersRepository) {}
 
-  async findByEmail(email: string) {
-    return this.usersRepository.findByEmail(email.toLowerCase().trim());
+  async findByEmail(email: string): Promise<UserResponseDto | null> {
+    const user = await this.usersRepository.findByEmail(
+      email.toLowerCase().trim(),
+    );
+    return user ? UserResponseDto.fromEntity(user) : null;
+  }
+
+  async findAuthCredentialsByEmail(email: string) {
+    return this.usersRepository.findAuthCredentialsByEmail(
+      email.toLowerCase().trim(),
+    );
   }
 
   async findByIdOrThrow(id: string): Promise<UserResponseDto> {

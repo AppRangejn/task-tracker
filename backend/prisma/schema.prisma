@@ -10,6 +10,7 @@ datasource db {
 
 enum WorkspaceRole {
   OWNER
+  ADMIN
   MEMBER
 }
 

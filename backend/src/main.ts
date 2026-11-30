@@ -16,19 +16,16 @@ async function bootstrap() {
   const corsOrigin = configService.getOrThrow<string>('app.corsOrigin');
   const nodeEnv = configService.getOrThrow<string>('app.nodeEnv');
 
-  // 1. Захист HTTP-заголовків (вимога безпеки ТЗ)
   app.use(helmet());
 
-  // 2. Налаштування CORS тільки для дозволеного фронтенду
   app.enableCors({
     origin: corsOrigin,
     credentials: true,
   });
 
-  // 3. Єдиний префікс для всіх маршрутів (/api/...)
+
   app.setGlobalPrefix('api');
 
-  // 4. Глобальна валідація DTO (відсікає зайві поля і перетворює типи)
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -37,17 +34,14 @@ async function bootstrap() {
     }),
   );
 
-  // 5. Глобальний перехоплювач помилок (аналог app.use(errorHandler) в Express)
   app.useGlobalFilters(new AllExceptionsFilter());
 
-  // 6. Логування HTTP-запитів і часу виконання
   app.useGlobalInterceptors(new LoggingInterceptor());
 
-  // 7. Документація Swagger (вмикаємо для dev/staging, у чистому prod зазвичай ховають)
   if (nodeEnv !== 'production') {
     const swaggerConfig = new DocumentBuilder()
       .setTitle('Task Tracker API')
-      .setDescription('API документація для Task Tracker (Trello/Jira-lite)')
+      .setDescription('API документація для Task Tracker')
       .setVersion('1.0')
       .addBearerAuth()
       .build();
@@ -56,7 +50,6 @@ async function bootstrap() {
     SwaggerModule.setup('api/docs', app, document);
   }
 
-  // 8. Коректне завершення роботи при зупинці контейнера (Docker SIGTERM / Ctrl+C)
   app.enableShutdownHooks();
 
   await app.listen(port);
