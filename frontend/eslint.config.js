@@ -15,6 +15,10 @@ export default defineConfig([
       reactHooks.configs.flat.recommended,
       reactRefresh.configs.vite,
     ],
+    rules: {
+      // Mutation errors are shown by the component that triggered them.
+      'no-empty': ['error', { allowEmptyCatch: true }],
+    },
     languageOptions: {
       globals: globals.browser,
       parserOptions: {

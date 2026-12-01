@@ -1,8 +1,9 @@
-import { Alert, Box, Button, Skeleton, Typography } from '@mui/material';
+import { Alert, Button, Skeleton } from '@mui/material';
 import { Link, useParams } from 'react-router-dom';
 import { useGetProjectsQuery } from '../api/workspacesApi';
-import { EmptyState } from '../components/common/EmptyState';
 import { QueryError } from '../components/common/QueryError';
+import { ProjectBoard } from '../components/tasks/ProjectBoard';
+import { useActiveWorkspace } from '../hooks/useActiveWorkspace';
 
 export function ProjectBoardPage() {
   const { workspaceId = '', projectId } = useParams();
@@ -13,8 +14,9 @@ export function ProjectBoardPage() {
     refetch,
   } = useGetProjectsQuery(workspaceId);
   const project = projects?.find((item) => item.id === projectId);
+  const { workspace } = useActiveWorkspace();
 
-  if (error) {
+  if (error && !projects) {
     return (
       <QueryError
         error={error}
@@ -24,7 +26,7 @@ export function ProjectBoardPage() {
     );
   }
 
-  if (!project) {
+  if (!project || !workspace) {
     if (!projects || isFetching) {
       return <Skeleton width={280} height={56} aria-busy="true" />;
     }
@@ -48,19 +50,6 @@ export function ProjectBoardPage() {
   }
 
   return (
-    <Box sx={{ overflowWrap: 'anywhere' }}>
-      <Typography variant="h4" component="h1" gutterBottom>
-        {project.name}
-      </Typography>
-      {project.description && (
-        <Typography color="text.secondary" sx={{ mb: 3 }}>
-          {project.description}
-        </Typography>
-      )}
-      <EmptyState
-        title="Дошка задач у розробці"
-        description="Kanban-дошка зʼявиться на наступному етапі."
-      />
-    </Box>
+    <ProjectBoard key={project.id} project={project} workspace={workspace} />
   );
 }
