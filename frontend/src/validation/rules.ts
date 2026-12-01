@@ -1,19 +1,23 @@
 import * as Yup from 'yup';
+import { FIELD_LIMITS } from '../constants';
+
+export const maxLength = (max: number) => `Максимум ${max} символів`;
+const minLength = (min: number) => `Мінімум ${min} символів`;
 
 export const emailRule = Yup.string()
   .trim()
   .email('Некоректний email')
-  .max(254, 'Максимум 254 символи')
+  .max(FIELD_LIMITS.emailMax, maxLength(FIELD_LIMITS.emailMax))
   .required('Email обовʼязковий');
 
 export const passwordRule = Yup.string()
-  .min(8, 'Мінімум 8 символів')
-  .max(72, 'Максимум 72 символи')
+  .min(FIELD_LIMITS.passwordMin, minLength(FIELD_LIMITS.passwordMin))
+  .max(FIELD_LIMITS.passwordMax, maxLength(FIELD_LIMITS.passwordMax))
   .required('Пароль обовʼязковий');
 
 export const nameRule = (max: number, requiredMessage: string) =>
   Yup.string()
     .trim()
-    .min(2, 'Мінімум 2 символи')
-    .max(max, `Максимум ${max} символів`)
+    .min(FIELD_LIMITS.nameMin, `Мінімум ${FIELD_LIMITS.nameMin} символи`)
+    .max(max, maxLength(max))
     .required(requiredMessage);

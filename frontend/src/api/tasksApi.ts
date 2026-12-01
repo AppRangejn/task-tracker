@@ -1,3 +1,4 @@
+import { API_ENDPOINTS } from '../constants';
 import type {
   CreateTaskBody,
   Task,
@@ -26,7 +27,7 @@ export const tasksApi = taskQueries.injectEndpoints({
       { projectId: string; workspaceId: string; body: CreateTaskBody }
     >({
       query: ({ projectId, body }) => ({
-        url: `/projects/${projectId}/tasks`,
+        url: API_ENDPOINTS.projectTasks(projectId),
         method: 'POST',
         data: body,
       }),
@@ -42,7 +43,7 @@ export const tasksApi = taskQueries.injectEndpoints({
 
     updateTask: builder.mutation<Task, { task: Task; body: UpdateTaskBody }>({
       query: ({ task, body }) => ({
-        url: `/tasks/${task.id}`,
+        url: API_ENDPOINTS.task(task.id),
         method: 'PATCH',
         data: body,
       }),
@@ -60,7 +61,7 @@ export const tasksApi = taskQueries.injectEndpoints({
 
     moveTask: builder.mutation<Task, { task: Task; status: TaskStatus }>({
       query: ({ task, status }) => ({
-        url: `/tasks/${task.id}`,
+        url: API_ENDPOINTS.task(task.id),
         method: 'PATCH',
         data: { status },
       }),
@@ -102,7 +103,10 @@ export const tasksApi = taskQueries.injectEndpoints({
       { message: string },
       { task: Task; workspaceId: string }
     >({
-      query: ({ task }) => ({ url: `/tasks/${task.id}`, method: 'DELETE' }),
+      query: ({ task }) => ({
+        url: API_ENDPOINTS.task(task.id),
+        method: 'DELETE',
+      }),
       async onQueryStarted({ task }, { dispatch, queryFulfilled }) {
         try {
           await queryFulfilled;
@@ -117,7 +121,7 @@ export const tasksApi = taskQueries.injectEndpoints({
 
     addComment: builder.mutation<TaskComment, { task: Task; content: string }>({
       query: ({ task, content }) => ({
-        url: `/tasks/${task.id}/comments`,
+        url: API_ENDPOINTS.comments(task.id),
         method: 'POST',
         data: { content },
       }),
@@ -132,7 +136,7 @@ export const tasksApi = taskQueries.injectEndpoints({
       { taskId: string; commentId: string; content: string }
     >({
       query: ({ taskId, commentId, content }) => ({
-        url: `/tasks/${taskId}/comments/${commentId}`,
+        url: API_ENDPOINTS.comment(taskId, commentId),
         method: 'PATCH',
         data: { content },
       }),
@@ -144,7 +148,7 @@ export const tasksApi = taskQueries.injectEndpoints({
       { task: Task; commentId: string }
     >({
       query: ({ task, commentId }) => ({
-        url: `/tasks/${task.id}/comments/${commentId}`,
+        url: API_ENDPOINTS.comment(task.id, commentId),
         method: 'DELETE',
       }),
       invalidatesTags: (_result, _error, { task }) => [

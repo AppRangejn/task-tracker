@@ -7,8 +7,7 @@ import type {
 } from '../types/task.types';
 import { baseApi } from './baseApi';
 import { columnTag, commentsTag, taskTag } from './taskTags';
-
-export const TASKS_PAGE_SIZE = 20;
+import { API_ENDPOINTS, TASKS_PAGE_SIZE } from '../constants';
 
 export interface ColumnArg extends TaskFilters {
   projectId: string;
@@ -28,7 +27,7 @@ export const taskQueries = baseApi.injectEndpoints({
       query: ({ queryArg, pageParam }) => {
         const { projectId, ...filters } = queryArg;
         return {
-          url: `/projects/${projectId}/tasks`,
+          url: API_ENDPOINTS.projectTasks(projectId),
           params: { ...filters, page: pageParam, limit: TASKS_PAGE_SIZE },
         };
       },
@@ -38,12 +37,12 @@ export const taskQueries = baseApi.injectEndpoints({
     }),
 
     getTask: builder.query<TaskDetails, string>({
-      query: (taskId) => ({ url: `/tasks/${taskId}` }),
+      query: (taskId) => ({ url: API_ENDPOINTS.task(taskId) }),
       providesTags: (_result, _error, taskId) => [taskTag(taskId)],
     }),
 
     getComments: builder.query<TaskComment[], string>({
-      query: (taskId) => ({ url: `/tasks/${taskId}/comments` }),
+      query: (taskId) => ({ url: API_ENDPOINTS.comments(taskId) }),
       providesTags: (_result, _error, taskId) => [commentsTag(taskId)],
     }),
   }),

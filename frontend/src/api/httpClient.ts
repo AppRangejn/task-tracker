@@ -8,6 +8,11 @@ import {
 } from '../store/slices/authSlice';
 import type { AuthResponse } from '../types/auth';
 import { tokenStorage } from '../utils/tokenStorage';
+import {
+  AUTH_ENDPOINTS,
+  AUTH_LOCK_NAME,
+  REQUEST_TIMEOUT_MS,
+} from '../constants';
 
 declare module 'axios' {
   interface InternalAxiosRequestConfig {
@@ -33,17 +38,12 @@ function getStore(): AuthStore {
   return authStore;
 }
 
-const baseConfig = { baseURL: env.apiUrl, timeout: 15_000 };
+const baseConfig = { baseURL: env.apiUrl, timeout: REQUEST_TIMEOUT_MS };
 
 export const httpClient = axios.create(baseConfig);
 const refreshClient = axios.create(baseConfig);
 
-const NO_REFRESH_URLS = [
-  '/auth/login',
-  '/auth/register',
-  '/auth/refresh',
-  '/auth/logout',
-];
+const NO_REFRESH_URLS: readonly string[] = Object.values(AUTH_ENDPOINTS);
 
 async function rotateTokens(): Promise<string> {
   const refreshToken = tokenStorage.get();
@@ -53,9 +53,12 @@ async function rotateTokens(): Promise<string> {
   }
 
   try {
-    const { data } = await refreshClient.post<AuthResponse>('/auth/refresh', {
-      refreshToken,
-    });
+    const { data } = await refreshClient.post<AuthResponse>(
+      AUTH_ENDPOINTS.refresh,
+      {
+        refreshToken,
+      },
+    );
     if (tokenStorage.get() !== refreshToken) {
       throw new Error('Session changed during token refresh');
     }
@@ -75,7 +78,7 @@ async function rotateTokens(): Promise<string> {
 
 export async function withAuthLock<T>(task: () => Promise<T>): Promise<T> {
   return 'locks' in navigator
-    ? await navigator.locks.request('auth-refresh', task)
+    ? await navigator.locks.request(AUTH_LOCK_NAME, task)
     : await task();
 }
 

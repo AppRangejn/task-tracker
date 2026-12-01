@@ -1,0 +1,9 @@
+export const SIDEBAR_WIDTH = 260;
+export const MEMBERS_DRAWER_WIDTH = 420;
+export const TASK_DRAWER_WIDTH = 480;
+export const PROJECT_CARD_MIN_WIDTH = 260;
+export const PROJECT_CARD_HEIGHT = 140;
+export const KANBAN_COLUMN_MIN_HEIGHT = 240;
+export const TASK_SKELETON_HEIGHT = 88;
+export const SNACKBAR_DURATION_MS = 6_000;
+export const SINGLE_COLUMN_MAX_WIDTH = 480;

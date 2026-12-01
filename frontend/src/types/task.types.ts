@@ -1,17 +1,6 @@
 export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE';
 export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH';
 
-export const TASK_STATUSES: readonly TaskStatus[] = [
-  'TODO',
-  'IN_PROGRESS',
-  'DONE',
-];
-export const TASK_PRIORITIES: readonly TaskPriority[] = [
-  'LOW',
-  'MEDIUM',
-  'HIGH',
-];
-
 export interface TaskUser {
   id: string;
   email: string;

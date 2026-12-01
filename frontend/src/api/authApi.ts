@@ -7,12 +7,13 @@ import type {
 import { tokenStorage } from '../utils/tokenStorage';
 import { baseApi } from './baseApi';
 import { httpClient, withAuthLock } from './httpClient';
+import { AUTH_ENDPOINTS } from '../constants';
 
 export const authApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     login: builder.mutation<AuthResponse, LoginRequest>({
       query: (credentials) => ({
-        url: '/auth/login',
+        url: AUTH_ENDPOINTS.login,
         method: 'POST',
         data: credentials,
       }),
@@ -25,7 +26,7 @@ export const authApi = baseApi.injectEndpoints({
     }),
     register: builder.mutation<AuthResponse, RegisterRequest>({
       query: (payload) => ({
-        url: '/auth/register',
+        url: AUTH_ENDPOINTS.register,
         method: 'POST',
         data: payload,
       }),
@@ -42,7 +43,7 @@ export const authApi = baseApi.injectEndpoints({
           const refreshToken = tokenStorage.get();
           try {
             if (refreshToken) {
-              await httpClient.post('/auth/logout', { refreshToken });
+              await httpClient.post(AUTH_ENDPOINTS.logout, { refreshToken });
             }
           } catch {
           } finally {

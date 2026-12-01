@@ -4,8 +4,11 @@ export function getApiErrorMessage(
 ): string {
   if (typeof error !== 'object' || error === null) return fallback;
 
-  if ('status' in error && error.status === 'FETCH_ERROR') {
-    return 'Немає зʼєднання з сервером';
+  if ('status' in error) {
+    if (error.status === 'FETCH_ERROR') return 'Немає зʼєднання з сервером';
+    if (error.status === 429) {
+      return 'Забагато запитів. Спробуйте за хвилину';
+    }
   }
   if ('message' in error) {
     const { message } = error;

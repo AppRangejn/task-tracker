@@ -1,11 +1,15 @@
 import * as Yup from 'yup';
-import { nameRule } from './rules';
+import { FIELD_LIMITS } from '../constants';
+import { maxLength, nameRule } from './rules';
 
 export const projectSchema = Yup.object({
-  name: nameRule(80, 'Назва обовʼязкова'),
+  name: nameRule(FIELD_LIMITS.projectNameMax, 'Назва обовʼязкова'),
   description: Yup.string()
     .trim()
-    .max(500, 'Максимум 500 символів')
+    .max(
+      FIELD_LIMITS.projectDescriptionMax,
+      maxLength(FIELD_LIMITS.projectDescriptionMax),
+    )
     .default(''),
 });
 

@@ -1,3 +1,4 @@
+import { API_ENDPOINTS, WORKSPACE_ROLES } from '../constants';
 import type {
   AssignableRole,
   CreatedWorkspace,
@@ -15,12 +16,16 @@ const projectsTag = (id: string) => ({ type: 'Projects', id }) as const;
 export const workspacesApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getWorkspaces: builder.query<Workspace[], void>({
-      query: () => ({ url: '/workspaces' }),
+      query: () => ({ url: API_ENDPOINTS.workspaces }),
       providesTags: [WORKSPACE_LIST],
     }),
 
     createWorkspace: builder.mutation<CreatedWorkspace, { name: string }>({
-      query: (data) => ({ url: '/workspaces', method: 'POST', data }),
+      query: (data) => ({
+        url: API_ENDPOINTS.workspaces,
+        method: 'POST',
+        data,
+      }),
       async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled;
@@ -32,7 +37,7 @@ export const workspacesApi = baseApi.injectEndpoints({
               (list) => {
                 list.unshift({
                   ...workspace,
-                  myRole: 'OWNER',
+                  myRole: WORKSPACE_ROLES.owner,
                   _count: { members: members.length, projects: 0 },
                 });
               },
@@ -45,7 +50,7 @@ export const workspacesApi = baseApi.injectEndpoints({
 
     deleteWorkspace: builder.mutation<{ message: string }, string>({
       query: (workspaceId) => ({
-        url: `/workspaces/${workspaceId}`,
+        url: API_ENDPOINTS.workspace(workspaceId),
         method: 'DELETE',
       }),
       async onQueryStarted(workspaceId, { dispatch, queryFulfilled }) {
@@ -58,7 +63,7 @@ export const workspacesApi = baseApi.injectEndpoints({
     }),
 
     getWorkspaceMembers: builder.query<WorkspaceMember[], string>({
-      query: (workspaceId) => ({ url: `/workspaces/${workspaceId}` }),
+      query: (workspaceId) => ({ url: API_ENDPOINTS.workspace(workspaceId) }),
       transformResponse: (workspace: WorkspaceDetails) => workspace.members,
       providesTags: (_result, _error, workspaceId) => [membersTag(workspaceId)],
     }),
@@ -68,7 +73,7 @@ export const workspacesApi = baseApi.injectEndpoints({
       { workspaceId: string; email: string; role: AssignableRole }
     >({
       query: ({ workspaceId, ...data }) => ({
-        url: `/workspaces/${workspaceId}/members`,
+        url: API_ENDPOINTS.members(workspaceId),
         method: 'POST',
         data,
       }),
@@ -83,7 +88,7 @@ export const workspacesApi = baseApi.injectEndpoints({
       { workspaceId: string; userId: string; role: AssignableRole }
     >({
       query: ({ workspaceId, userId, role }) => ({
-        url: `/workspaces/${workspaceId}/members/${userId}`,
+        url: API_ENDPOINTS.member(workspaceId, userId),
         method: 'PATCH',
         data: { role },
       }),
@@ -98,7 +103,7 @@ export const workspacesApi = baseApi.injectEndpoints({
       { workspaceId: string; userId: string; isSelf: boolean }
     >({
       query: ({ workspaceId, userId }) => ({
-        url: `/workspaces/${workspaceId}/members/${userId}`,
+        url: API_ENDPOINTS.member(workspaceId, userId),
         method: 'DELETE',
       }),
       async onQueryStarted(
@@ -118,7 +123,7 @@ export const workspacesApi = baseApi.injectEndpoints({
 
     getProjects: builder.query<Project[], string>({
       query: (workspaceId) => ({
-        url: `/workspaces/${workspaceId}/projects`,
+        url: API_ENDPOINTS.workspaceProjects(workspaceId),
       }),
       providesTags: (_result, _error, workspaceId) => [
         projectsTag(workspaceId),
@@ -130,7 +135,7 @@ export const workspacesApi = baseApi.injectEndpoints({
       { workspaceId: string; name: string; description?: string }
     >({
       query: ({ workspaceId, ...data }) => ({
-        url: `/workspaces/${workspaceId}/projects`,
+        url: API_ENDPOINTS.workspaceProjects(workspaceId),
         method: 'POST',
         data,
       }),
@@ -145,7 +150,7 @@ export const workspacesApi = baseApi.injectEndpoints({
       { workspaceId: string; projectId: string }
     >({
       query: ({ projectId }) => ({
-        url: `/projects/${projectId}`,
+        url: API_ENDPOINTS.project(projectId),
         method: 'DELETE',
       }),
       invalidatesTags: (_result, _error, { workspaceId }) => [

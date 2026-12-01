@@ -6,15 +6,16 @@ import type {
 } from '../types/task.types';
 import type { TaskFormValues } from '../validation/task.schemas';
 import { toDateTimeInput } from './taskFormat';
+import { DEFAULT_TASK_PRIORITY, DEFAULT_TASK_STATUS } from '../constants';
 
 export const toFormValues = (
   task: Task | null,
-  status: TaskStatus = 'TODO',
+  status: TaskStatus = DEFAULT_TASK_STATUS,
 ): TaskFormValues => ({
   title: task?.title ?? '',
   description: task?.description ?? '',
   status: task?.status ?? status,
-  priority: task?.priority ?? 'MEDIUM',
+  priority: task?.priority ?? DEFAULT_TASK_PRIORITY,
   assigneeId: task?.assigneeId ?? '',
   deadline: toDateTimeInput(task?.deadline ?? null),
 });

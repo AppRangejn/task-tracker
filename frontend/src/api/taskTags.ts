@@ -1,4 +1,5 @@
-import { TASK_STATUSES, type TaskStatus } from '../types/task.types';
+import { TASK_STATUSES } from '../constants';
+import type { TaskStatus } from '../types/task.types';
 
 export const columnTag = (projectId: string, status: TaskStatus) =>
   ({ type: 'TaskColumn', id: `${projectId}:${status}` }) as const;

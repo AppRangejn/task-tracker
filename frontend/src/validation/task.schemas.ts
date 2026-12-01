@@ -1,17 +1,16 @@
 import * as Yup from 'yup';
-import {
-  TASK_PRIORITIES,
-  TASK_STATUSES,
-  type TaskPriority,
-  type TaskStatus,
-} from '../types/task.types';
-import { nameRule } from './rules';
+import { FIELD_LIMITS, TASK_PRIORITIES, TASK_STATUSES } from '../constants';
+import type { TaskPriority, TaskStatus } from '../types/task.types';
+import { maxLength, nameRule } from './rules';
 
 export const taskSchema = Yup.object({
-  title: nameRule(150, 'Назва обовʼязкова'),
+  title: nameRule(FIELD_LIMITS.taskTitleMax, 'Назва обовʼязкова'),
   description: Yup.string()
     .trim()
-    .max(2000, 'Максимум 2000 символів')
+    .max(
+      FIELD_LIMITS.taskDescriptionMax,
+      maxLength(FIELD_LIMITS.taskDescriptionMax),
+    )
     .default(''),
   status: Yup.string<TaskStatus>().oneOf(TASK_STATUSES).required(),
   priority: Yup.string<TaskPriority>().oneOf(TASK_PRIORITIES).required(),
@@ -28,7 +27,7 @@ export const taskSchema = Yup.object({
 export const commentSchema = Yup.object({
   content: Yup.string()
     .trim()
-    .max(1000, 'Максимум 1000 символів')
+    .max(FIELD_LIMITS.commentMax, maxLength(FIELD_LIMITS.commentMax))
     .required('Коментар не може бути порожнім'),
 });
 
