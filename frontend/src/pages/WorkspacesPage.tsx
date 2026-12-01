@@ -8,12 +8,19 @@ import { CreateWorkspaceDialog } from '../components/workspaces/CreateWorkspaceD
 import { ProjectGrid } from '../components/workspaces/ProjectGrid';
 import { WorkspaceHeader } from '../components/workspaces/WorkspaceHeader';
 import { useActiveWorkspace } from '../hooks/useActiveWorkspace';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { ROUTES, workspacePath } from '../constants';
 
 export function WorkspacesPage() {
   const { workspaces, workspaceId, workspace, isFetching, error, refetch } =
     useActiveWorkspace();
   const [createOpen, setCreateOpen] = useState(false);
+  useDocumentTitle(
+    workspaceId
+      ? (workspace?.name ??
+          (workspaces && !isFetching && 'Workspace не знайдено'))
+      : 'Робочі простори',
+  );
 
   if (error && !workspaces) {
     return (

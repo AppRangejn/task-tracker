@@ -3,10 +3,12 @@ import { useFormik } from 'formik';
 import { useLoginMutation } from '../api/authApi';
 import { AuthLayout } from '../components/auth/AuthLayout';
 import { ROUTES } from '../constants';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { fieldProps } from '../utils/formik';
 import { loginSchema } from '../validation/auth.schemas';
 
 export function LoginPage() {
+  useDocumentTitle('Вхід');
   const [login, { isLoading, error }] = useLoginMutation();
 
   const formik = useFormik({

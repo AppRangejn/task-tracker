@@ -3,6 +3,7 @@ import { MainLayout } from '../components/layout/MainLayout';
 import { ROUTES } from '../constants';
 import { useAppSelector } from '../hooks/hooks';
 import { LoginPage } from '../pages/LoginPage';
+import { NotFoundPage } from '../pages/NotFoundPage';
 import { ProjectBoardPage } from '../pages/ProjectBoardPage';
 import { RegisterPage } from '../pages/RegisterPage';
 import { WorkspacesPage } from '../pages/WorkspacesPage';
@@ -22,8 +23,8 @@ export function AppRoutes() {
         { path: ROUTES.workspaces, element: <WorkspacesPage /> },
         { path: ROUTES.workspace, element: <WorkspacesPage /> },
         { path: ROUTES.project, element: <ProjectBoardPage /> },
+        { path: '*', element: <NotFoundPage /> },
       ],
     },
-    { path: '*', element: isAuth ? toHome : toLogin },
   ]);
 }

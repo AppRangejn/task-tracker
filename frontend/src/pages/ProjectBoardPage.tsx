@@ -4,6 +4,7 @@ import { useGetProjectsQuery } from '../api/workspacesApi';
 import { QueryError } from '../components/common/QueryError';
 import { ProjectBoard } from '../components/tasks/ProjectBoard';
 import { useActiveWorkspace } from '../hooks/useActiveWorkspace';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { workspacePath } from '../constants';
 
 export function ProjectBoardPage() {
@@ -16,6 +17,12 @@ export function ProjectBoardPage() {
   } = useGetProjectsQuery(workspaceId);
   const project = projects?.find((item) => item.id === projectId);
   const { workspace } = useActiveWorkspace();
+  const isMissing = Boolean(projects && !project && !isFetching);
+  useDocumentTitle(
+    project
+      ? [project.name, workspace?.name].filter(Boolean).join(' · ')
+      : isMissing && 'Проєкт не знайдено',
+  );
 
   if (error && !projects) {
     return (

@@ -3,10 +3,12 @@ import { useFormik } from 'formik';
 import { useRegisterMutation } from '../api/authApi';
 import { AuthLayout } from '../components/auth/AuthLayout';
 import { ROUTES } from '../constants';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { fieldProps } from '../utils/formik';
 import { registerSchema } from '../validation/auth.schemas';
 
 export function RegisterPage() {
+  useDocumentTitle('Реєстрація');
   const [register, { isLoading, error }] = useRegisterMutation();
 
   const formik = useFormik({
