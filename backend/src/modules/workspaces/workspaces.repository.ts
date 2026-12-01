@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { WorkspaceRole } from '../../generated/prisma/client';
+import { Prisma, WorkspaceRole } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 
 const safeUserSelect = {
   id: true,
   email: true,
   name: true,
-};
+} satisfies Prisma.UserSelect;
 
 @Injectable()
 export class WorkspacesRepository {
@@ -103,12 +103,22 @@ export class WorkspacesRepository {
     });
   }
 
+  /**
+   * Removes the membership and unassigns the user's tasks in this workspace
+   * in one transaction, so no task stays assigned to a non-member.
+   */
   async removeMember(workspaceId: string, userId: string) {
-    return this.prisma.workspaceMember.delete({
-      where: {
-        workspaceId_userId: { workspaceId, userId },
-      },
-    });
+    await this.prisma.$transaction([
+      this.prisma.task.updateMany({
+        where: { assigneeId: userId, project: { workspaceId } },
+        data: { assigneeId: null },
+      }),
+      this.prisma.workspaceMember.delete({
+        where: {
+          workspaceId_userId: { workspaceId, userId },
+        },
+      }),
+    ]);
   }
 
   async update(workspaceId: string, name: string) {

@@ -92,7 +92,6 @@ model Task {
   priority    TaskPriority @default(MEDIUM)
   assigneeId  String?
   deadline    DateTime?
-  position    Int          @default(0)
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -101,10 +100,13 @@ model Task {
   comments TaskComment[]
   history  TaskHistory[]
 
-  @@index([projectId, status, assigneeId, priority])
-  @@index([projectId, priority])
-  @@index([projectId, assigneeId])
-  @@index([projectId, status, position])
+  // List queries always filter by projectId and sort by createdAt DESC;
+  // each composite index serves one of the supported filters.
+  @@index([projectId, createdAt])
+  @@index([projectId, status, createdAt])
+  @@index([projectId, priority, createdAt])
+  @@index([projectId, assigneeId, createdAt])
+  @@index([assigneeId])
   @@map("tasks")
 }
 
@@ -119,7 +121,8 @@ model TaskComment {
   task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
   author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
-  @@index([taskId])
+  @@index([taskId, createdAt])
+  @@index([authorId])
   @@map("task_comments")
 }
 
@@ -135,6 +138,7 @@ model TaskHistory {
   task      Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
   changedBy User @relation(fields: [changedById], references: [id], onDelete: Cascade)
 
-  @@index([taskId])
+  @@index([taskId, createdAt])
+  @@index([changedById])
   @@map("task_history")
 }

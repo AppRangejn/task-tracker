@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -11,12 +12,15 @@ import { CreateCommentDto } from './dto/create-comment.dto';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { TaskFilterDto } from './dto/task-filter.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
-import { TasksRepository } from './tasks.repository';
+import { HistoryEntry, TasksRepository } from './tasks.repository';
 
 type HistoryValue = string | Date | null;
 
 const serializeHistoryValue = (value: HistoryValue): string | null =>
   value instanceof Date ? value.toISOString() : value;
+
+const toDate = (value: string | null | undefined) =>
+  value === undefined ? undefined : value === null ? null : new Date(value);
 
 @Injectable()
 export class TasksService {
@@ -32,22 +36,18 @@ export class TasksService {
       projectId,
       userId,
     );
-
     if (dto.assigneeId) {
-      await this.workspacesService.assertMember(
-        project.workspaceId,
-        dto.assigneeId,
-      );
+      await this.assertAssignable(project.workspaceId, dto.assigneeId);
     }
 
     const task = await this.tasksRepository.create({
       projectId,
-      title: dto.title.trim(),
-      description: dto.description?.trim(),
+      title: dto.title,
+      description: dto.description ?? undefined,
       status: dto.status,
       priority: dto.priority,
-      deadline: dto.dueDate ? new Date(dto.dueDate) : undefined,
-      assigneeId: dto.assigneeId,
+      deadline: toDate(dto.deadline) ?? undefined,
+      assigneeId: dto.assigneeId ?? undefined,
     });
 
     this.realtimeGateway.emitTaskCreated(projectId, task);
@@ -64,86 +64,59 @@ export class TasksService {
   }
 
   async findOne(taskId: string, userId: string) {
-    const task = await this.tasksRepository.findById(taskId);
-    if (!task) {
-      throw new NotFoundException('Task not found');
-    }
-    await this.workspacesService.assertMember(task.project.workspaceId, userId);
+    const { task } = await this.findTaskForMember(taskId, userId);
     return task;
   }
 
   async update(taskId: string, userId: string, dto: UpdateTaskDto) {
-    const task = await this.findOne(taskId, userId);
+    const { task } = await this.findTaskForMember(taskId, userId);
 
     if (dto.assigneeId) {
-      await this.workspacesService.assertMember(
-        task.project.workspaceId,
-        dto.assigneeId,
-      );
+      await this.assertAssignable(task.project.workspaceId, dto.assigneeId);
     }
 
-    const historyEntries: Array<{
-      taskId: string;
-      changedById: string;
-      field: string;
-      oldValue: string | null;
-      newValue: string | null;
-    }> = [];
+    const deadline = toDate(dto.deadline);
+    const updateData: Prisma.TaskUncheckedUpdateInput = {
+      title: dto.title,
+      description: dto.description,
+      status: dto.status,
+      priority: dto.priority,
+      deadline,
+      assigneeId: dto.assigneeId,
+    };
+
+    // Only fields present in the payload are compared; undefined = unchanged.
+    const historyEntries: HistoryEntry[] = [];
     const trackChange = (
       field: string,
       oldValue: HistoryValue,
-      newValue: HistoryValue,
+      newValue: HistoryValue | undefined,
     ) => {
-      const oldValueSerialized = serializeHistoryValue(oldValue);
-      const newValueSerialized = serializeHistoryValue(newValue);
-      if (oldValueSerialized !== newValueSerialized) {
+      if (newValue === undefined) return;
+      const before = serializeHistoryValue(oldValue);
+      const after = serializeHistoryValue(newValue);
+      if (before !== after) {
         historyEntries.push({
           taskId,
           changedById: userId,
           field,
-          oldValue: oldValueSerialized,
-          newValue: newValueSerialized,
+          oldValue: before,
+          newValue: after,
         });
       }
     };
 
-    trackChange('title', task.title, dto.title?.trim() ?? task.title);
-    trackChange(
-      'description',
-      task.description,
-      dto.description === undefined
-        ? task.description
-        : (dto.description?.trim() ?? null),
-    );
-    trackChange('status', task.status, dto.status ?? task.status);
-    trackChange('priority', task.priority, dto.priority ?? task.priority);
-    trackChange(
-      'assigneeId',
-      task.assigneeId,
-      dto.assigneeId === undefined ? task.assigneeId : dto.assigneeId,
-    );
-    trackChange(
-      'deadline',
-      task.deadline,
-      dto.dueDate === undefined
-        ? task.deadline
-        : dto.dueDate === null
-          ? null
-          : new Date(dto.dueDate),
-    );
+    trackChange('title', task.title, dto.title);
+    trackChange('description', task.description, dto.description);
+    trackChange('status', task.status, dto.status);
+    trackChange('priority', task.priority, dto.priority);
+    trackChange('assigneeId', task.assigneeId, dto.assigneeId);
+    trackChange('deadline', task.deadline, deadline);
 
-    const updateData: Prisma.TaskUncheckedUpdateInput = {
-      ...(dto.title !== undefined && { title: dto.title.trim() }),
-      ...(dto.description !== undefined && {
-        description: dto.description?.trim() ?? null,
-      }),
-      ...(dto.status !== undefined && { status: dto.status }),
-      ...(dto.priority !== undefined && { priority: dto.priority }),
-      ...(dto.dueDate !== undefined && {
-        deadline: dto.dueDate === null ? null : new Date(dto.dueDate),
-      }),
-      ...(dto.assigneeId !== undefined && { assigneeId: dto.assigneeId }),
-    };
+    if (historyEntries.length === 0) {
+      // Nothing changed: no write, no history row, no realtime event.
+      return this.tasksRepository.findByIdForResponse(taskId);
+    }
 
     const updatedTask = await this.tasksRepository.updateWithHistory(
       taskId,
@@ -156,17 +129,12 @@ export class TasksService {
   }
 
   async remove(taskId: string, userId: string) {
-    const task = await this.findOne(taskId, userId);
-    const member = await this.workspacesService.assertMember(
-      task.project.workspaceId,
-      userId,
-    );
+    const { task, member } = await this.findTaskForMember(taskId, userId);
 
-    const isAdminOrOwner =
-      member.role === WorkspaceRole.OWNER ||
-      member.role === WorkspaceRole.ADMIN;
-
-    if (!isAdminOrOwner) {
+    if (
+      member.role !== WorkspaceRole.OWNER &&
+      member.role !== WorkspaceRole.ADMIN
+    ) {
       throw new ForbiddenException(
         'Only workspace admin/owner can delete this task',
       );
@@ -178,11 +146,11 @@ export class TasksService {
   }
 
   async addComment(taskId: string, userId: string, dto: CreateCommentDto) {
-    const task = await this.findOne(taskId, userId);
+    const { task } = await this.findTaskForMember(taskId, userId);
     const comment = await this.tasksRepository.addComment(
       taskId,
       userId,
-      dto.content.trim(),
+      dto.content,
     );
 
     this.realtimeGateway.emitCommentAdded(task.projectId, taskId, comment);
@@ -190,7 +158,7 @@ export class TasksService {
   }
 
   async getComments(taskId: string, userId: string) {
-    await this.findOne(taskId, userId);
+    await this.findTaskForMember(taskId, userId);
     return this.tasksRepository.findComments(taskId);
   }
 
@@ -200,18 +168,12 @@ export class TasksService {
     userId: string,
     dto: CreateCommentDto,
   ) {
-    const task = await this.findOne(taskId, userId);
-    const comment = await this.tasksRepository.findComment(taskId, commentId);
-    if (!comment) {
-      throw new NotFoundException('Comment not found');
-    }
-    if (comment.authorId !== userId) {
-      throw new ForbiddenException('You can only edit your own comments');
-    }
+    const { task } = await this.findTaskForMember(taskId, userId);
+    await this.assertCommentAuthor(taskId, commentId, userId, 'edit');
 
     const updatedComment = await this.tasksRepository.updateComment(
       commentId,
-      dto.content.trim(),
+      dto.content,
     );
     this.realtimeGateway.emitCommentUpdated(
       task.projectId,
@@ -222,17 +184,50 @@ export class TasksService {
   }
 
   async removeComment(taskId: string, commentId: string, userId: string) {
-    const task = await this.findOne(taskId, userId);
+    const { task } = await this.findTaskForMember(taskId, userId);
+    await this.assertCommentAuthor(taskId, commentId, userId, 'delete');
+
+    await this.tasksRepository.deleteComment(commentId);
+    this.realtimeGateway.emitCommentDeleted(task.projectId, taskId, commentId);
+    return { message: 'Comment deleted successfully' };
+  }
+
+  private async findTaskForMember(taskId: string, userId: string) {
+    const task = await this.tasksRepository.findById(taskId);
+    if (!task) {
+      throw new NotFoundException('Task not found');
+    }
+    const member = await this.workspacesService.assertMember(
+      task.project.workspaceId,
+      userId,
+    );
+    return { task, member };
+  }
+
+  private async assertAssignable(workspaceId: string, assigneeId: string) {
+    const isMember = await this.workspacesService.isMember(
+      workspaceId,
+      assigneeId,
+    );
+    if (!isMember) {
+      throw new BadRequestException(
+        'Assignee must be a member of this workspace',
+      );
+    }
+  }
+
+  private async assertCommentAuthor(
+    taskId: string,
+    commentId: string,
+    userId: string,
+    action: 'edit' | 'delete',
+  ) {
     const comment = await this.tasksRepository.findComment(taskId, commentId);
     if (!comment) {
       throw new NotFoundException('Comment not found');
     }
     if (comment.authorId !== userId) {
-      throw new ForbiddenException('You can only delete your own comments');
+      throw new ForbiddenException(`You can only ${action} your own comments`);
     }
-
-    await this.tasksRepository.deleteComment(commentId);
-    this.realtimeGateway.emitCommentDeleted(task.projectId, taskId, commentId);
-    return { message: 'Comment deleted successfully' };
   }
 }

@@ -63,7 +63,7 @@ export class ProjectsController {
   }
 
   @Delete('projects/:id')
-  @ApiOperation({ summary: 'Видалити проєкт (OWNER / ADMIN)' })
+  @ApiOperation({ summary: 'Видалити проєкт (тільки OWNER)' })
   remove(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: UserResponseDto,

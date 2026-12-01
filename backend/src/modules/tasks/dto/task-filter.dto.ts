@@ -1,32 +1,16 @@
-import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsEnum,
-  IsInt,
   IsOptional,
   IsString,
   IsUUID,
-  Max,
-  Min,
+  MaxLength,
 } from 'class-validator';
+import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
+import { Trim } from '../../../common/transformers/trim.transformer';
 import { TaskPriority, TaskStatus } from '../../../generated/prisma/client';
 
-export class TaskFilterDto {
-  @ApiPropertyOptional({ default: 1, minimum: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number;
-
-  @ApiPropertyOptional({ default: 20, minimum: 1, maximum: 100 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limit?: number;
-
+export class TaskFilterDto extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: TaskStatus })
   @IsOptional()
   @IsEnum(TaskStatus)
@@ -42,8 +26,10 @@ export class TaskFilterDto {
   @IsUUID()
   assigneeId?: string;
 
-  @ApiPropertyOptional({ example: 'WebSocket' })
+  @ApiPropertyOptional({ example: 'WebSocket', maxLength: 100 })
+  @Trim()
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   search?: string;
 }

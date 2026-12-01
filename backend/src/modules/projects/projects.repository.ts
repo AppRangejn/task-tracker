@@ -45,7 +45,7 @@ export class ProjectsRepository {
 
   async update(
     projectId: string,
-    data: { name?: string; description?: string },
+    data: { name?: string; description?: string | null },
   ) {
     return this.prisma.project.update({
       where: { id: projectId },

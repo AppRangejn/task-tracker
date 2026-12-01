@@ -20,8 +20,8 @@ export class ProjectsService {
 
     return this.projectsRepository.create({
       workspaceId,
-      name: dto.name.trim(),
-      description: dto.description?.trim(),
+      name: dto.name,
+      description: dto.description,
     });
   }
 
@@ -42,18 +42,16 @@ export class ProjectsService {
     ]);
 
     return this.projectsRepository.update(projectId, {
-      ...(dto.name !== undefined && { name: dto.name.trim() }),
-      ...(dto.description !== undefined && {
-        description: dto.description.trim(),
-      }),
+      name: dto.name,
+      description: dto.description,
     });
   }
 
+  /** Per the spec, only the workspace owner may delete a project. */
   async remove(projectId: string, userId: string) {
     const project = await this.findByIdOrThrow(projectId);
     await this.workspacesService.assertRole(project.workspaceId, userId, [
       WorkspaceRole.OWNER,
-      WorkspaceRole.ADMIN,
     ]);
 
     await this.projectsRepository.delete(projectId);

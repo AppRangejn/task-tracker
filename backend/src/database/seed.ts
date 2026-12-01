@@ -6,7 +6,7 @@ import {
   TaskPriority,
   TaskStatus,
   WorkspaceRole,
-} from '../src/generated/prisma/client';
+} from '../generated/prisma/client';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -101,7 +101,6 @@ async function seed() {
       status: TaskStatus.DONE,
       priority: TaskPriority.HIGH,
       assigneeId: owner.id,
-      position: 0,
     },
     {
       id: '00000000-0000-4000-8000-000000000012',
@@ -109,7 +108,6 @@ async function seed() {
       status: TaskStatus.IN_PROGRESS,
       priority: TaskPriority.HIGH,
       assigneeId: member.id,
-      position: 0,
     },
     {
       id: '00000000-0000-4000-8000-000000000013',
@@ -117,7 +115,6 @@ async function seed() {
       status: TaskStatus.TODO,
       priority: TaskPriority.MEDIUM,
       assigneeId: owner.id,
-      position: 0,
     },
     {
       id: '00000000-0000-4000-8000-000000000014',
@@ -125,7 +122,6 @@ async function seed() {
       status: TaskStatus.TODO,
       priority: TaskPriority.LOW,
       assigneeId: member.id,
-      position: 1,
     },
   ];
 

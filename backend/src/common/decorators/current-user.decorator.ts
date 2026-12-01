@@ -1,13 +1,10 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
+import { UserResponseDto } from '../../modules/users/dto/user-response.dto';
 
-export interface JwtPayload {
-  sub: string;
-  email: string;
-}
-
+/** Returns the user attached to the request by JwtStrategy.validate(). */
 export const CurrentUser = createParamDecorator(
-  (data: keyof JwtPayload | undefined, ctx: ExecutionContext) => {
-    const request = ctx.switchToHttp().getRequest<{ user?: JwtPayload }>();
+  (data: keyof UserResponseDto | undefined, ctx: ExecutionContext) => {
+    const request = ctx.switchToHttp().getRequest<{ user?: UserResponseDto }>();
     const user = request.user;
 
     return data ? user?.[data] : user;

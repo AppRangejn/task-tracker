@@ -11,12 +11,20 @@ const safeUserSelect = {
   id: true,
   email: true,
   name: true,
-};
+} satisfies Prisma.UserSelect;
 
 const taskInclude = {
   assignee: { select: safeUserSelect },
   _count: { select: { comments: true } },
 } satisfies Prisma.TaskInclude;
+
+export interface HistoryEntry {
+  taskId: string;
+  changedById: string;
+  field: string;
+  oldValue: string | null;
+  newValue: string | null;
+}
 
 @Injectable()
 export class TasksRepository {
@@ -38,8 +46,7 @@ export class TasksRepository {
   }
 
   async findAllByProject(projectId: string, filter: TaskFilterDto) {
-    const page = filter.page ?? 1;
-    const limit = filter.limit ?? 20;
+    const { page, limit } = filter;
     const skip = (page - 1) * limit;
 
     const where: Prisma.TaskWhereInput = {
@@ -59,7 +66,7 @@ export class TasksRepository {
       this.prisma.task.findMany({
         where,
         include: taskInclude,
-        orderBy: [{ createdAt: 'desc' }],
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
         take: limit,
       }),
@@ -94,16 +101,17 @@ export class TasksRepository {
     });
   }
 
+  async findByIdForResponse(taskId: string) {
+    return this.prisma.task.findUniqueOrThrow({
+      where: { id: taskId },
+      include: taskInclude,
+    });
+  }
+
   async updateWithHistory(
     taskId: string,
     data: Prisma.TaskUncheckedUpdateInput,
-    historyEntries: Array<{
-      taskId: string;
-      changedById: string;
-      field: string;
-      oldValue: string | null;
-      newValue: string | null;
-    }>,
+    historyEntries: HistoryEntry[],
   ) {
     return this.prisma.$transaction(async (tx) => {
       if (historyEntries.length > 0) {

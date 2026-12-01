@@ -1,13 +1,17 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { NormalizeEmail } from '../../../common/transformers/trim.transformer';
 
 export class LoginDto {
-  @ApiProperty({ example: 'kiril@example.com' })
+  @ApiProperty({ example: 'demo@tasktracker.dev' })
+  @NormalizeEmail()
   @IsEmail()
+  @MaxLength(254)
   email!: string;
 
-  @ApiProperty({ example: 'StrongPass123!' })
+  @ApiProperty({ example: 'DemoPass123!' })
   @IsString()
   @MinLength(8)
+  @MaxLength(72)
   password!: string;
 }

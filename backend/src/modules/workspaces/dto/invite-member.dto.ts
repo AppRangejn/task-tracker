@@ -1,10 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsEnum, IsOptional } from 'class-validator';
+import { IsEmail, IsEnum, IsOptional, MaxLength } from 'class-validator';
+import { NormalizeEmail } from '../../../common/transformers/trim.transformer';
 import { WorkspaceRole } from '../../../generated/prisma/client';
 
 export class InviteMemberDto {
   @ApiProperty({ example: 'colleague@example.com' })
+  @NormalizeEmail()
   @IsEmail()
+  @MaxLength(254)
   email!: string;
 
   @ApiPropertyOptional({

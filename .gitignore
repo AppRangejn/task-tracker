@@ -3,9 +3,11 @@ dist/
 backend/src/generated/
 .env
 .env.*
+!.env.example
 .vscode/
 .idea/
 coverage/
 *.log
 .DS_Store
-status*/.env.example
+status*/
+skills-lock.json

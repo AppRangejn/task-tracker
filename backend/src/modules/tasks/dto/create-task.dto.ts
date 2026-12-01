@@ -8,28 +8,35 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { Trim } from '../../../common/transformers/trim.transformer';
+import { IsOptionalNotNull } from '../../../common/validators/is-optional-not-null.decorator';
 import { TaskPriority, TaskStatus } from '../../../generated/prisma/client';
 
 export class CreateTaskDto {
   @ApiProperty({ example: 'Implement WebSocket gateway for Kanban board' })
+  @Trim()
   @IsString()
   @MinLength(2)
   @MaxLength(150)
   title!: string;
 
-  @ApiPropertyOptional({ example: 'Emit task.updated event on status change' })
+  @ApiPropertyOptional({
+    example: 'Emit task.updated event on status change',
+    nullable: true,
+  })
+  @Trim()
   @IsOptional()
   @IsString()
   @MaxLength(2000)
   description?: string | null;
 
   @ApiPropertyOptional({ enum: TaskStatus, default: TaskStatus.TODO })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsEnum(TaskStatus)
   status?: TaskStatus;
 
   @ApiPropertyOptional({ enum: TaskPriority, default: TaskPriority.MEDIUM })
-  @IsOptional()
+  @IsOptionalNotNull()
   @IsEnum(TaskPriority)
   priority?: TaskPriority;
 
@@ -39,10 +46,10 @@ export class CreateTaskDto {
   })
   @IsOptional()
   @IsDateString()
-  dueDate?: string | null;
+  deadline?: string | null;
 
-  @ApiPropertyOptional({ format: 'uuid' })
+  @ApiPropertyOptional({ format: 'uuid', nullable: true })
   @IsOptional()
   @IsUUID()
-  assigneeId?: string;
+  assigneeId?: string | null;
 }

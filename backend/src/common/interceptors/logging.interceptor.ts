@@ -1,6 +1,7 @@
 import {
   CallHandler,
   ExecutionContext,
+  HttpException,
   Injectable,
   Logger,
   NestInterceptor,
@@ -8,6 +9,7 @@ import {
 import { Request, Response } from 'express';
 import { Observable, tap } from 'rxjs';
 
+/** Logs method, URL, status and response time for every HTTP request. */
 @Injectable()
 export class LoggingInterceptor implements NestInterceptor {
   private readonly logger = new Logger('HTTP');
@@ -20,11 +22,19 @@ export class LoggingInterceptor implements NestInterceptor {
     const startedAt = Date.now();
 
     return next.handle().pipe(
-      tap(() => {
-        const duration = Date.now() - startedAt;
-        this.logger.log(
-          `${method} ${originalUrl} ${response.statusCode} - ${duration}ms`,
-        );
+      tap({
+        next: () => {
+          this.logger.log(
+            `${method} ${originalUrl} ${response.statusCode} - ${Date.now() - startedAt}ms`,
+          );
+        },
+        error: (error: unknown) => {
+          const status =
+            error instanceof HttpException ? error.getStatus() : 500;
+          this.logger.warn(
+            `${method} ${originalUrl} ${status} - ${Date.now() - startedAt}ms`,
+          );
+        },
       }),
     );
   }

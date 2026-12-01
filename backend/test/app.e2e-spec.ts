@@ -1,67 +1,24 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { randomUUID } from 'crypto';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/configure-app';
 import { PrismaService } from '../src/infrastructure/prisma/prisma.service';
 import { RedisService } from '../src/infrastructure/redis/redis.service';
-import { AppModule } from '../src/app.module';
 
 jest.setTimeout(30000);
 
 interface AuthResponse {
   accessToken: string;
   refreshToken: string;
-  user: {
-    id: string;
-    email: string;
-    name: string;
-    passwordHash?: string;
-  };
+  user: { id: string; email: string; name: string };
 }
 
-function getProperty(value: unknown, key: string): unknown {
-  if (typeof value !== 'object' || value === null || !(key in value)) {
-    throw new Error(`Expected response field "${key}"`);
-  }
-
-  return (value as Record<string, unknown>)[key];
-}
-
-function getStringProperty(value: unknown, key: string): string {
-  const field = getProperty(value, key);
-  if (typeof field !== 'string') {
-    throw new Error(`Expected response field "${key}" to be a string`);
-  }
-
-  return field;
-}
-
-function parseAuthResponse(value: unknown): AuthResponse {
-  if (typeof value !== 'object' || value === null || !('user' in value)) {
-    throw new Error('Expected an authentication response');
-  }
-  const user = value.user;
-  if (typeof user !== 'object' || user === null) {
-    throw new Error('Expected an authentication user');
-  }
-
-  return {
-    accessToken: getStringProperty(value, 'accessToken'),
-    refreshToken: getStringProperty(value, 'refreshToken'),
-    user: {
-      id: getStringProperty(user, 'id'),
-      email: getStringProperty(user, 'email'),
-      name: getStringProperty(user, 'name'),
-      ...(typeof (user as Record<string, unknown>).passwordHash === 'string'
-        ? {
-            passwordHash: (user as Record<string, unknown>)
-              .passwordHash as string,
-          }
-        : {}),
-    },
-  };
-}
+/** Narrows an unknown response body to an object with string-keyed fields. */
+const body = (response: request.Response) =>
+  response.body as Record<string, unknown>;
 
 const getRefreshTokenKey = (token: string): string => {
   const payload = JSON.parse(
@@ -71,13 +28,23 @@ const getRefreshTokenKey = (token: string): string => {
 };
 
 describe('Task Tracker critical flow (e2e)', () => {
-  let app: INestApplication<App> | undefined;
-  const userEmails = [
-    `e2e-owner-${randomUUID()}@example.com`,
-    `e2e-outsider-${randomUUID()}@example.com`,
-  ];
+  let app: INestApplication<App>;
+  let http: ReturnType<typeof request>;
+  const ownerEmail = `e2e-owner-${randomUUID()}@example.com`;
+  const memberEmail = `e2e-member-${randomUUID()}@example.com`;
+  const outsiderEmail = `e2e-outsider-${randomUUID()}@example.com`;
   const workspaceIds: string[] = [];
   const refreshTokens: string[] = [];
+
+  const register = async (email: string, name: string) => {
+    const response = await http
+      .post('/api/auth/register')
+      .send({ email, password: 'StrongPass123!', name })
+      .expect(201);
+    const auth = response.body as AuthResponse;
+    refreshTokens.push(auth.refreshToken);
+    return auth;
+  };
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -85,148 +52,195 @@ describe('Task Tracker critical flow (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
+    configureApp(app);
     await app.init();
-  });
-
-  it('reports database and Redis health', async () => {
-    if (!app) {
-      throw new Error('E2E application was not initialized');
-    }
-
-    const response = await request(app.getHttpServer())
-      .get('/api/health')
-      .expect(200);
-
-    expect(response.body).toEqual(
-      expect.objectContaining({
-        status: 'ok',
-        database: 'up',
-        redis: 'up',
-      }),
-    );
-    expect(typeof getProperty(response.body, 'uptime')).toBe('number');
-    expect(typeof getProperty(response.body, 'timestamp')).toBe('string');
+    http = request(app.getHttpServer());
   });
 
   afterAll(async () => {
-    if (!app) {
-      return;
-    }
-
+    if (!app) return;
     try {
       const prisma = app.get(PrismaService);
       const redis = app.get(RedisService);
       await Promise.all(
         refreshTokens.map((token) => redis.del(getRefreshTokenKey(token))),
       );
-      if (workspaceIds.length > 0) {
-        await prisma.workspace.deleteMany({
-          where: { id: { in: workspaceIds } },
-        });
-      }
+      await prisma.workspace.deleteMany({
+        where: { id: { in: workspaceIds } },
+      });
       await prisma.user.deleteMany({
-        where: { email: { in: userEmails } },
+        where: { email: { in: [ownerEmail, memberEmail, outsiderEmail] } },
       });
     } finally {
       await app.close();
     }
   });
 
-  it('registers users, creates and updates a task, and enforces workspace access', async () => {
-    if (!app) {
-      throw new Error('E2E application was not initialized');
-    }
-    const http = request(app.getHttpServer());
+  it('reports database and Redis health', async () => {
+    const response = await http.get('/api/health').expect(200);
+    expect(response.body).toEqual(
+      expect.objectContaining({ status: 'ok', database: 'up', redis: 'up' }),
+    );
+  });
 
-    const registration = await http
+  it('validates input and rejects unauthenticated requests', async () => {
+    await http
       .post('/api/auth/register')
-      .send({
-        email: userEmails[0],
-        password: 'StrongPass123!',
-        name: 'E2E Owner',
-      })
-      .expect(201);
-    const owner = parseAuthResponse(registration.body);
-    expect(owner.accessToken).toEqual(expect.any(String));
-    expect(owner.refreshToken).toEqual(expect.any(String));
-    expect(owner.user).not.toHaveProperty('passwordHash');
-    refreshTokens.push(owner.refreshToken);
+      .send({ email: 'not-an-email', password: 'short', name: '   ' })
+      .expect(400);
+    await http.get('/api/workspaces').expect(401);
+  });
 
-    const workspaceResponse = await http
+  it('register → workspace → project → task → status change → history, with access control', async () => {
+    const owner = await register(ownerEmail.toUpperCase(), 'E2E Owner');
+    expect(owner.user.email).toBe(ownerEmail); // normalised to lower case
+    expect(owner.user).not.toHaveProperty('passwordHash');
+    const ownerAuth = `Bearer ${owner.accessToken}`;
+
+    // Duplicate e-mail -> 409
+    await http
+      .post('/api/auth/register')
+      .send({ email: ownerEmail, password: 'StrongPass123!', name: 'Dup' })
+      .expect(409);
+
+    const workspace = await http
       .post('/api/workspaces')
-      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .set('Authorization', ownerAuth)
       .send({ name: 'E2E Workspace' })
       .expect(201);
-    const workspaceId = getStringProperty(workspaceResponse.body, 'id');
+    const workspaceId = body(workspace).id as string;
     workspaceIds.push(workspaceId);
 
-    const projectResponse = await http
+    const project = await http
       .post(`/api/workspaces/${workspaceId}/projects`)
-      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .set('Authorization', ownerAuth)
       .send({ name: 'E2E Project' })
       .expect(201);
-    const projectId = getStringProperty(projectResponse.body, 'id');
+    const projectId = body(project).id as string;
 
-    const taskResponse = await http
-      .post(`/api/projects/${projectId}/tasks`)
-      .set('Authorization', `Bearer ${owner.accessToken}`)
-      .send({ title: 'E2E Task', status: 'TODO' })
+    // Invite a member; inviting them twice -> 409
+    const member = await register(memberEmail, 'E2E Member');
+    await http
+      .post(`/api/workspaces/${workspaceId}/members`)
+      .set('Authorization', ownerAuth)
+      .send({ email: memberEmail })
       .expect(201);
-    const taskId = getStringProperty(taskResponse.body, 'id');
+    await http
+      .post(`/api/workspaces/${workspaceId}/members`)
+      .set('Authorization', ownerAuth)
+      .send({ email: memberEmail })
+      .expect(409);
+
+    // A member creates a task assigned to themselves
+    const memberAuth = `Bearer ${member.accessToken}`;
+    const task = await http
+      .post(`/api/projects/${projectId}/tasks`)
+      .set('Authorization', memberAuth)
+      .send({ title: 'E2E Task', assigneeId: member.user.id })
+      .expect(201);
+    const taskId = body(task).id as string;
+    expect(body(task)).toEqual(
+      expect.objectContaining({ status: 'TODO', priority: 'MEDIUM' }),
+    );
+
+    // Non-nullable fields reject null
+    await http
+      .patch(`/api/tasks/${taskId}`)
+      .set('Authorization', memberAuth)
+      .send({ status: null })
+      .expect(400);
 
     await http
       .patch(`/api/tasks/${taskId}`)
-      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .set('Authorization', memberAuth)
       .send({ status: 'IN_PROGRESS' })
       .expect(200);
 
-    const taskDetails = await http
+    const details = await http
       .get(`/api/tasks/${taskId}`)
-      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .set('Authorization', ownerAuth)
       .expect(200);
-    const taskDetailsBody = taskDetails.body as unknown;
-    const taskDetailsRecord =
-      typeof taskDetailsBody === 'object' && taskDetailsBody !== null
-        ? (taskDetailsBody as Record<string, unknown>)
-        : {};
-    expect(taskDetailsRecord.history).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          field: 'status',
-          oldValue: 'TODO',
-          newValue: 'IN_PROGRESS',
-        }),
-      ]),
-    );
-    expect(JSON.stringify(taskDetailsBody)).not.toContain('passwordHash');
+    expect(body(details).history).toEqual([
+      expect.objectContaining({
+        field: 'status',
+        oldValue: 'TODO',
+        newValue: 'IN_PROGRESS',
+        changedBy: expect.objectContaining({ id: member.user.id }) as unknown,
+      }),
+    ]);
+    expect(JSON.stringify(details.body)).not.toContain('passwordHash');
 
-    const outsiderRegistration = await http
-      .post('/api/auth/register')
-      .send({
-        email: userEmails[1],
-        password: 'StrongPass123!',
-        name: 'E2E Outsider',
-      })
-      .expect(201);
-    const outsider = parseAuthResponse(outsiderRegistration.body);
-    refreshTokens.push(outsider.refreshToken);
+    // Filtering + pagination
+    const list = await http
+      .get(`/api/projects/${projectId}/tasks?status=IN_PROGRESS&limit=5`)
+      .set('Authorization', ownerAuth)
+      .expect(200);
+    expect(body(list).meta).toEqual({
+      total: 1,
+      page: 1,
+      limit: 5,
+      totalPages: 1,
+    });
 
+    // Members cannot delete tasks or projects
+    await http
+      .delete(`/api/tasks/${taskId}`)
+      .set('Authorization', memberAuth)
+      .expect(403);
+    await http
+      .delete(`/api/projects/${projectId}`)
+      .set('Authorization', memberAuth)
+      .expect(403);
+
+    // Outsiders cannot see anything, nor be assigned
+    const outsider = await register(outsiderEmail, 'E2E Outsider');
+    const outsiderAuth = `Bearer ${outsider.accessToken}`;
     await http
       .get(`/api/projects/${projectId}`)
-      .set('Authorization', `Bearer ${outsider.accessToken}`)
+      .set('Authorization', outsiderAuth)
       .expect(403);
-
     await http
       .get(`/api/tasks/${taskId}`)
-      .set('Authorization', `Bearer ${outsider.accessToken}`)
+      .set('Authorization', outsiderAuth)
       .expect(403);
+    await http
+      .patch(`/api/tasks/${taskId}`)
+      .set('Authorization', ownerAuth)
+      .send({ assigneeId: outsider.user.id })
+      .expect(400);
+
+    // Removing a member unassigns their tasks
+    await http
+      .delete(`/api/workspaces/${workspaceId}/members/${member.user.id}`)
+      .set('Authorization', ownerAuth)
+      .expect(200);
+    const afterRemoval = await http
+      .get(`/api/tasks/${taskId}`)
+      .set('Authorization', ownerAuth)
+      .expect(200);
+    expect(body(afterRemoval).assigneeId).toBeNull();
+
+    // Unknown ids -> 404
+    await http
+      .get(`/api/tasks/${randomUUID()}`)
+      .set('Authorization', ownerAuth)
+      .expect(404);
+  });
+
+  it('rotates refresh tokens and rejects reuse', async () => {
+    const login = await http
+      .post('/api/auth/login')
+      .send({ email: ownerEmail, password: 'StrongPass123!' })
+      .expect(200);
+    const { refreshToken } = login.body as AuthResponse;
+    refreshTokens.push(refreshToken);
+
+    const refreshed = await http
+      .post('/api/auth/refresh')
+      .send({ refreshToken })
+      .expect(200);
+    refreshTokens.push((refreshed.body as AuthResponse).refreshToken);
+
+    await http.post('/api/auth/refresh').send({ refreshToken }).expect(401);
   });
 });

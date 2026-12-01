@@ -6,14 +6,15 @@ import {
   MessageBody,
   OnGatewayConnection,
   OnGatewayDisconnect,
+  OnGatewayInit,
   SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
   WsException,
 } from '@nestjs/websockets';
-import { Server, Socket } from 'socket.io';
+import { Namespace, Socket } from 'socket.io';
 import { isUUID } from 'class-validator';
-import { JwtPayload } from '../auth/strategies/jwt.strategy';
+import { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
 import { ProjectsService } from '../projects/projects.service';
 
 interface AuthenticatedSocket extends Socket {
@@ -22,18 +23,13 @@ interface AuthenticatedSocket extends Socket {
   };
 }
 
-@WebSocketGateway({
-  namespace: '/realtime',
-  cors: {
-    origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
-    credentials: true,
-  },
-})
+// CORS for Socket.IO is configured in ConfiguredIoAdapter (configure-app.ts).
+@WebSocketGateway({ namespace: '/realtime' })
 export class RealtimeGateway
-  implements OnGatewayConnection, OnGatewayDisconnect
+  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
 {
   @WebSocketServer()
-  server!: Server;
+  server!: Namespace;
 
   private readonly logger = new Logger(RealtimeGateway.name);
 
@@ -43,24 +39,37 @@ export class RealtimeGateway
     private readonly projectsService: ProjectsService,
   ) {}
 
-  async handleConnection(client: AuthenticatedSocket) {
-    try {
-      const token = this.extractToken(client);
+  /**
+   * Authenticates in a namespace middleware rather than in handleConnection:
+   * the client is only connected (and can send events) after the token has
+   * been verified, so there is no window where messages arrive unauthenticated.
+   */
+  afterInit(namespace: Namespace) {
+    namespace.use((socket: AuthenticatedSocket, next) => {
+      const token = this.extractToken(socket);
       if (!token) {
-        client.disconnect();
+        next(new Error('Unauthorized'));
         return;
       }
+      this.jwtService
+        .verifyAsync<JwtPayload>(token, {
+          secret: this.configService.getOrThrow<string>('jwt.accessSecret'),
+        })
+        .then((payload) => {
+          socket.data.user = { sub: payload.sub, email: payload.email };
+          next();
+        })
+        .catch(() => {
+          this.logger.warn(`Unauthorized socket rejected: ${socket.id}`);
+          next(new Error('Unauthorized'));
+        });
+    });
+  }
 
-      const payload = await this.jwtService.verifyAsync<JwtPayload>(token, {
-        secret: this.configService.getOrThrow<string>('jwt.accessSecret'),
-      });
-
-      client.data.user = payload;
-      this.logger.log(`Client connected: ${client.id} (user: ${payload.sub})`);
-    } catch {
-      this.logger.warn(`Unauthorized socket connection rejected: ${client.id}`);
-      client.disconnect();
-    }
+  handleConnection(client: AuthenticatedSocket) {
+    this.logger.log(
+      `Client connected: ${client.id} (user: ${client.data.user?.sub})`,
+    );
   }
 
   handleDisconnect(client: AuthenticatedSocket) {
@@ -105,7 +114,7 @@ export class RealtimeGateway
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() payload: { projectId?: string },
   ) {
-    if (payload?.projectId) {
+    if (payload?.projectId && isUUID(payload.projectId)) {
       await client.leave(this.getProjectRoom(payload.projectId));
     }
     return { event: 'leftProject', data: { projectId: payload?.projectId } };

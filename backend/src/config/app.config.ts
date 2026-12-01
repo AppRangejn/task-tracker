@@ -5,6 +5,7 @@ export default registerAs('app', () => {
   const port = process.env.PORT;
   const nodeEnv = process.env.NODE_ENV;
   const corsOrigin = process.env.CORS_ORIGIN;
+  const swaggerEnabled = process.env.SWAGGER_ENABLED;
 
   if (!port || !nodeEnv || !corsOrigin) {
     throw new Error('PORT, NODE_ENV, and CORS_ORIGIN must be defined in .env');
@@ -12,10 +13,19 @@ export default registerAs('app', () => {
   if (!['development', 'production', 'test'].includes(nodeEnv)) {
     throw new Error('NODE_ENV must be development, production, or test');
   }
+  if (swaggerEnabled && !['true', 'false'].includes(swaggerEnabled)) {
+    throw new Error('SWAGGER_ENABLED must be true or false');
+  }
 
   return {
     port: parsePort('PORT', port),
     nodeEnv,
-    corsOrigin,
+    corsOrigin: corsOrigin
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+    swaggerEnabled: swaggerEnabled
+      ? swaggerEnabled === 'true'
+      : nodeEnv !== 'production',
   };
 });

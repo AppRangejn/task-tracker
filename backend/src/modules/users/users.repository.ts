@@ -1,5 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+
+const publicUserSelect = {
+  id: true,
+  email: true,
+  name: true,
+  createdAt: true,
+} satisfies Prisma.UserSelect;
 
 @Injectable()
 export class UsersRepository {
@@ -8,47 +16,25 @@ export class UsersRepository {
   async findByEmail(email: string) {
     return this.prisma.user.findUnique({
       where: { email },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        createdAt: true,
-      },
+      select: publicUserSelect,
     });
   }
 
   async findAuthCredentialsByEmail(email: string) {
     return this.prisma.user.findUnique({
       where: { email },
-      select: {
-        id: true,
-        email: true,
-        passwordHash: true,
-      },
+      select: { id: true, email: true, passwordHash: true },
     });
   }
 
   async findById(id: string) {
     return this.prisma.user.findUnique({
       where: { id },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        createdAt: true,
-      },
+      select: publicUserSelect,
     });
   }
 
   async create(data: { email: string; passwordHash: string; name: string }) {
-    return this.prisma.user.create({
-      data,
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        createdAt: true,
-      },
-    });
+    return this.prisma.user.create({ data, select: publicUserSelect });
   }
 }

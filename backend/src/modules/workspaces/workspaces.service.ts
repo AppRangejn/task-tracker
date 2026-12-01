@@ -21,7 +21,7 @@ export class WorkspacesService {
   ) {}
 
   async create(userId: string, dto: CreateWorkspaceDto) {
-    return this.workspacesRepository.createWithOwner(dto.name.trim(), userId);
+    return this.workspacesRepository.createWithOwner(dto.name, userId);
   }
 
   async findMyWorkspaces(userId: string) {
@@ -47,10 +47,10 @@ export class WorkspacesService {
       WorkspaceRole.OWNER,
       WorkspaceRole.ADMIN,
     ]);
-    if (!dto.name) {
+    if (dto.name === undefined) {
       return this.findOne(workspaceId, userId);
     }
-    return this.workspacesRepository.update(workspaceId, dto.name.trim());
+    return this.workspacesRepository.update(workspaceId, dto.name);
   }
 
   async remove(workspaceId: string, userId: string) {
@@ -151,6 +151,14 @@ export class WorkspacesService {
 
     await this.workspacesRepository.removeMember(workspaceId, targetUserId);
     return { message: 'Member removed successfully' };
+  }
+
+  async isMember(workspaceId: string, userId: string): Promise<boolean> {
+    const member = await this.workspacesRepository.findMember(
+      workspaceId,
+      userId,
+    );
+    return member !== null;
   }
 
   async assertMember(workspaceId: string, userId: string) {

@@ -42,6 +42,7 @@ export class AuthController {
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Оновлення пари токенів за refreshToken' })
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   refresh(@Body() dto: RefreshTokenDto) {
     return this.authService.refresh(dto.refreshToken);
   }
