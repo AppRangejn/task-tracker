@@ -1,3 +1,5 @@
+![CI](https://github.com/AppRangejn/task-tracker/actions/workflows/ci.yml/badge.svg)
+
 # Task Tracker
 
 Трекер задач для команд
