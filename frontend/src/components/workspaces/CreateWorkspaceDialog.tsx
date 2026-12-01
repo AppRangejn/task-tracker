@@ -1,6 +1,5 @@
 import {
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -13,6 +12,7 @@ import { workspaceSchema } from '../../validation/workspace.schemas';
 import { FormError } from '../common/FormError';
 import { fieldProps } from '../../utils/formik';
 import { workspacePath } from '../../constants';
+import { AppDialog } from '../common/AppDialog';
 
 interface Props {
   open: boolean;
@@ -21,9 +21,9 @@ interface Props {
 
 export function CreateWorkspaceDialog({ open, onClose }: Props) {
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
+    <AppDialog open={open} onClose={onClose} fullWidth maxWidth="xs">
       <CreateWorkspaceForm onClose={onClose} />
-    </Dialog>
+    </AppDialog>
   );
 }
 

@@ -3,6 +3,7 @@ import { Box, Drawer, Toolbar, Typography } from '@mui/material';
 import { Outlet, useLocation } from 'react-router-dom';
 import { SIDEBAR_WIDTH } from '../../constants';
 import { ErrorBoundary } from '../common/ErrorBoundary';
+import { useModalFocus } from '../../hooks/useModalFocus';
 import { useActiveWorkspace } from '../../hooks/useActiveWorkspace';
 import { CreateWorkspaceDialog } from '../workspaces/CreateWorkspaceDialog';
 import { WorkspaceMembersDrawer } from '../workspaces/WorkspaceMembersDrawer';
@@ -16,6 +17,7 @@ export function MainLayout() {
   const [createOpen, setCreateOpen] = useState(false);
   const [membersFor, setMembersFor] = useState<string | null>(null);
 
+  const mobileFocus = useModalFocus(mobileOpen);
   const closeMobile = () => setMobileOpen(false);
 
   const sidebar = (
@@ -46,8 +48,12 @@ export function MainLayout() {
           variant="temporary"
           open={mobileOpen}
           onClose={closeMobile}
+          disableRestoreFocus={mobileFocus.disableRestoreFocus}
           sx={{ display: { xs: 'block', md: 'none' } }}
-          slotProps={{ paper: { sx: paperSx } }}
+          slotProps={{
+            paper: { sx: paperSx },
+            transition: { onExited: mobileFocus.onExited },
+          }}
         >
           {sidebar}
         </Drawer>

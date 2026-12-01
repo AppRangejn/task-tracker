@@ -1,12 +1,12 @@
 import {
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
 } from '@mui/material';
 import { FormError } from './FormError';
+import { AppDialog } from './AppDialog';
 
 interface Props {
   open: boolean;
@@ -30,7 +30,7 @@ export function ConfirmDialog({
   onClose,
 }: Props) {
   return (
-    <Dialog
+    <AppDialog
       open={open}
       onClose={isLoading ? undefined : onClose}
       fullWidth
@@ -56,6 +56,6 @@ export function ConfirmDialog({
           {confirmLabel}
         </Button>
       </DialogActions>
-    </Dialog>
+    </AppDialog>
   );
 }

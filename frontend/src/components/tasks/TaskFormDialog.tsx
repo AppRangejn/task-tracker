@@ -1,6 +1,5 @@
 import {
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -10,6 +9,7 @@ import type { Task, TaskStatus } from '../../types/task.types';
 import type { WorkspaceMember } from '../../types/workspace.types';
 import { FormError } from '../common/FormError';
 import { TaskFormFields } from './TaskFormFields';
+import { AppDialog } from '../common/AppDialog';
 
 interface Props {
   open: boolean;
@@ -23,9 +23,14 @@ interface Props {
 
 export function TaskFormDialog(props: Props) {
   return (
-    <Dialog open={props.open} onClose={props.onClose} fullWidth maxWidth="sm">
+    <AppDialog
+      open={props.open}
+      onClose={props.onClose}
+      fullWidth
+      maxWidth="sm"
+    >
       <TaskForm {...props} />
-    </Dialog>
+    </AppDialog>
   );
 }
 

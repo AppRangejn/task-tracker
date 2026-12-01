@@ -1,6 +1,5 @@
 import {
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -11,6 +10,7 @@ import { useCreateProjectMutation } from '../../api/workspacesApi';
 import { projectSchema } from '../../validation/project.schemas';
 import { FormError } from '../common/FormError';
 import { fieldProps } from '../../utils/formik';
+import { AppDialog } from '../common/AppDialog';
 
 interface Props {
   open: boolean;
@@ -20,9 +20,9 @@ interface Props {
 
 export function CreateProjectDialog({ open, workspaceId, onClose }: Props) {
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+    <AppDialog open={open} onClose={onClose} fullWidth maxWidth="sm">
       <CreateProjectForm workspaceId={workspaceId} onClose={onClose} />
-    </Dialog>
+    </AppDialog>
   );
 }
 
