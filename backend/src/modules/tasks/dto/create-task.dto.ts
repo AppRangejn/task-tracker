@@ -14,7 +14,11 @@ import { TaskPriority, TaskStatus } from '../../../generated/prisma/client';
 import { VALIDATION_LIMITS } from '../../../common/constants';
 
 export class CreateTaskDto {
-  @ApiProperty({ example: 'Implement WebSocket gateway for Kanban board' })
+  @ApiProperty({
+    example: 'Implement WebSocket gateway for Kanban board',
+    minLength: VALIDATION_LIMITS.taskTitleMin,
+    maxLength: VALIDATION_LIMITS.taskTitleMax,
+  })
   @Trim()
   @IsString()
   @MinLength(VALIDATION_LIMITS.taskTitleMin)
@@ -22,8 +26,10 @@ export class CreateTaskDto {
   title!: string;
 
   @ApiPropertyOptional({
+    type: String,
     example: 'Emit task.updated event on status change',
     nullable: true,
+    maxLength: VALIDATION_LIMITS.taskDescriptionMax,
   })
   @Trim()
   @IsOptional()
@@ -42,6 +48,8 @@ export class CreateTaskDto {
   priority?: TaskPriority;
 
   @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
     example: '2026-12-15T18:00:00.000Z',
     nullable: true,
   })
@@ -49,7 +57,12 @@ export class CreateTaskDto {
   @IsDateString({ strict: true })
   deadline?: string | null;
 
-  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Має бути учасником workspace',
+  })
   @IsOptional()
   @IsUUID()
   assigneeId?: string | null;

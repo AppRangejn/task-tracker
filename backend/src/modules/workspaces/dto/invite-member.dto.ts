@@ -5,7 +5,12 @@ import { WorkspaceRole } from '../../../generated/prisma/client';
 import { ASSIGNABLE_ROLES, VALIDATION_LIMITS } from '../../../common/constants';
 
 export class InviteMemberDto {
-  @ApiProperty({ example: 'colleague@example.com' })
+  @ApiProperty({
+    example: 'colleague@example.com',
+    format: 'email',
+    maxLength: VALIDATION_LIMITS.emailMax,
+    description: 'Email уже зареєстрованого користувача',
+  })
   @NormalizeEmail()
   @IsEmail()
   @MaxLength(VALIDATION_LIMITS.emailMax)

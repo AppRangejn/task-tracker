@@ -33,6 +33,7 @@ import {
   WorkspaceWithMembersDto,
 } from './dto/workspace-response.dto';
 import { WorkspacesService } from './workspaces.service';
+import { ApiUuidParams } from '../../common/decorators/api-uuid-params.decorator';
 
 @ApiTags('Workspaces')
 @ApiBearerAuth()
@@ -62,6 +63,7 @@ export class WorkspacesController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Отримати деталі воркспейсу та список учасників' })
+  @ApiUuidParams('id')
   @ApiOkResponse({ type: WorkspaceDetailsDto })
   @ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.FORBIDDEN)
   findOne(
@@ -73,6 +75,7 @@ export class WorkspacesController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Оновити назву воркспейсу (OWNER / ADMIN)' })
+  @ApiUuidParams('id')
   @ApiExtraModels(WorkspaceResponseDto, WorkspaceDetailsDto)
   @ApiOkResponse({
     description: 'З порожнім тілом повертає деталі воркспейсу',
@@ -94,6 +97,7 @@ export class WorkspacesController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Видалити воркспейс (тільки OWNER)' })
+  @ApiUuidParams('id')
   @ApiOkResponse({ type: MessageResponseDto })
   @ApiErrors(HttpStatus.BAD_REQUEST, HttpStatus.FORBIDDEN)
   remove(

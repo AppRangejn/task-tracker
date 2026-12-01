@@ -5,7 +5,11 @@ import { IsOptionalNotNull } from '../../../common/validators/is-optional-not-nu
 import { VALIDATION_LIMITS } from '../../../common/constants';
 
 export class UpdateWorkspaceDto {
-  @ApiPropertyOptional({ example: 'Engineering' })
+  @ApiPropertyOptional({
+    example: 'Engineering',
+    minLength: VALIDATION_LIMITS.workspaceNameMin,
+    maxLength: VALIDATION_LIMITS.workspaceNameMax,
+  })
   @Trim()
   @IsOptionalNotNull()
   @IsString()

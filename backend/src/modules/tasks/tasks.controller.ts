@@ -30,6 +30,7 @@ import { MessageResponseDto } from '../../common/dto/message-response.dto';
 import { TaskDetailsResponseDto } from './dto/task-details-response.dto';
 import { TaskListResponseDto } from './dto/task-list-response.dto';
 import { TaskResponseDto } from './dto/task-response.dto';
+import { ApiUuidParams } from '../../common/decorators/api-uuid-params.decorator';
 
 @ApiTags('Tasks')
 @ApiBearerAuth()
@@ -47,6 +48,7 @@ export class TasksController {
 
   @Post('projects/:projectId/tasks')
   @ApiOperation({ summary: 'Створити задачу в проєкті' })
+  @ApiUuidParams('projectId')
   @ApiCreatedResponse({ type: TaskResponseDto })
   create(
     @Param('projectId', ParseUUIDPipe) projectId: string,
@@ -60,6 +62,7 @@ export class TasksController {
   @ApiOperation({
     summary: 'Отримати список задач проєкту з фільтрацією та пагінацією',
   })
+  @ApiUuidParams('projectId')
   @ApiOkResponse({ type: TaskListResponseDto })
   findAllByProject(
     @Param('projectId', ParseUUIDPipe) projectId: string,
@@ -71,6 +74,7 @@ export class TasksController {
 
   @Get('tasks/:id')
   @ApiOperation({ summary: 'Отримати деталі задачі та історію її змін' })
+  @ApiUuidParams('id')
   @ApiOkResponse({ type: TaskDetailsResponseDto })
   findOne(
     @Param('id', ParseUUIDPipe) id: string,
@@ -83,6 +87,7 @@ export class TasksController {
   @ApiOperation({
     summary: 'Оновити задачу (статус, пріоритет, виконавець тощо)',
   })
+  @ApiUuidParams('id')
   @ApiOkResponse({ type: TaskResponseDto })
   update(
     @Param('id', ParseUUIDPipe) id: string,
@@ -94,6 +99,7 @@ export class TasksController {
 
   @Delete('tasks/:id')
   @ApiOperation({ summary: 'Видалити задачу (тільки OWNER / ADMIN)' })
+  @ApiUuidParams('id')
   @ApiOkResponse({ type: MessageResponseDto })
   remove(
     @Param('id', ParseUUIDPipe) id: string,

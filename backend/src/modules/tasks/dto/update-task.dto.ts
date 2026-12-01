@@ -14,7 +14,11 @@ import { TaskPriority, TaskStatus } from '../../../generated/prisma/client';
 import { VALIDATION_LIMITS } from '../../../common/constants';
 
 export class UpdateTaskDto {
-  @ApiPropertyOptional({ example: 'Implement WebSocket gateway' })
+  @ApiPropertyOptional({
+    example: 'Implement WebSocket gateway',
+    minLength: VALIDATION_LIMITS.taskTitleMin,
+    maxLength: VALIDATION_LIMITS.taskTitleMax,
+  })
   @Trim()
   @IsOptionalNotNull()
   @IsString()
@@ -22,7 +26,12 @@ export class UpdateTaskDto {
   @MaxLength(VALIDATION_LIMITS.taskTitleMax)
   title?: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: VALIDATION_LIMITS.taskDescriptionMax,
+    description: 'null очищає опис',
+  })
   @Trim()
   @IsOptional()
   @IsString()
@@ -39,12 +48,23 @@ export class UpdateTaskDto {
   @IsEnum(TaskPriority)
   priority?: TaskPriority;
 
-  @ApiPropertyOptional({ example: '2026-12-15T18:00:00.000Z', nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    example: '2026-12-15T18:00:00.000Z',
+    nullable: true,
+    description: 'null прибирає дедлайн',
+  })
   @IsOptional()
   @IsDateString({ strict: true })
   deadline?: string | null;
 
-  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Учасник workspace; null знімає виконавця',
+  })
   @IsOptional()
   @IsUUID()
   assigneeId?: string | null;

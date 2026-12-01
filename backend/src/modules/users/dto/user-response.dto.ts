@@ -1,13 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
 
 export class UserResponseDto {
-  @ApiProperty({ example: 'c1b2a3d4-e5f6-7890-abcd-ef1234567890' })
+  @ApiProperty({ format: 'uuid' })
   id!: string;
 
-  @ApiProperty({ example: 'kiril@example.com' })
+  @ApiProperty({ example: 'jane@example.com' })
   email!: string;
 
-  @ApiProperty({ example: 'Kiril' })
+  @ApiProperty({ example: 'Jane' })
   name!: string;
 
   @ApiProperty()

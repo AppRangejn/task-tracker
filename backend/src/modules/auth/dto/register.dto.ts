@@ -7,7 +7,11 @@ import {
 import { VALIDATION_LIMITS } from '../../../common/constants';
 
 export class RegisterDto {
-  @ApiProperty({ example: 'jane@example.com' })
+  @ApiProperty({
+    example: 'jane@example.com',
+    format: 'email',
+    maxLength: VALIDATION_LIMITS.emailMax,
+  })
   @NormalizeEmail()
   @IsEmail()
   @MaxLength(VALIDATION_LIMITS.emailMax)
@@ -23,7 +27,11 @@ export class RegisterDto {
   @MaxLength(VALIDATION_LIMITS.passwordMax)
   password!: string;
 
-  @ApiProperty({ example: 'Jane' })
+  @ApiProperty({
+    example: 'Jane',
+    minLength: VALIDATION_LIMITS.userNameMin,
+    maxLength: VALIDATION_LIMITS.userNameMax,
+  })
   @Trim()
   @IsString()
   @MinLength(VALIDATION_LIMITS.userNameMin)

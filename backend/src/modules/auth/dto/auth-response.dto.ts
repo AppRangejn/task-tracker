@@ -2,10 +2,14 @@ import { ApiProperty } from '@nestjs/swagger';
 import { UserResponseDto } from '../../users/dto/user-response.dto';
 
 export class TokenPairDto {
-  @ApiProperty()
+  @ApiProperty({
+    description: 'Короткоживучий JWT для заголовка Authorization: Bearer',
+  })
   accessToken!: string;
 
-  @ApiProperty()
+  @ApiProperty({
+    description: 'Одноразовий токен для POST /auth/refresh та /auth/logout',
+  })
   refreshToken!: string;
 }
 

@@ -4,7 +4,11 @@ import { Trim } from '../../../common/transformers/trim.transformer';
 import { VALIDATION_LIMITS } from '../../../common/constants';
 
 export class CreateWorkspaceDto {
-  @ApiProperty({ example: 'Engineering' })
+  @ApiProperty({
+    example: 'Engineering',
+    minLength: VALIDATION_LIMITS.workspaceNameMin,
+    maxLength: VALIDATION_LIMITS.workspaceNameMax,
+  })
   @Trim()
   @IsString()
   @MinLength(VALIDATION_LIMITS.workspaceNameMin)

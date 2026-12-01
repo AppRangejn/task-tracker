@@ -25,8 +25,9 @@ import { InviteMemberDto } from './dto/invite-member.dto';
 import { UpdateMemberRoleDto } from './dto/update-member-role.dto';
 import { WorkspaceMemberResponseDto } from './dto/workspace-member-response.dto';
 import { WorkspaceMembersService } from './workspace-members.service';
+import { ApiUuidParams } from '../../common/decorators/api-uuid-params.decorator';
 
-@ApiTags('Workspaces')
+@ApiTags('Workspace members')
 @ApiBearerAuth()
 @ApiErrors(
   HttpStatus.BAD_REQUEST,
@@ -42,6 +43,7 @@ export class WorkspaceMembersController {
 
   @Post()
   @ApiOperation({ summary: 'Запросити користувача у воркспейс за email' })
+  @ApiUuidParams('id')
   @ApiCreatedResponse({ type: WorkspaceMemberResponseDto })
   @ApiErrors(HttpStatus.CONFLICT)
   invite(
@@ -54,6 +56,7 @@ export class WorkspaceMembersController {
 
   @Patch(':userId')
   @ApiOperation({ summary: 'Змінити роль учасника (тільки OWNER)' })
+  @ApiUuidParams('id', 'userId')
   @ApiOkResponse({ type: WorkspaceMemberResponseDto })
   updateRole(
     @Param('id', ParseUUIDPipe) id: string,
@@ -66,6 +69,7 @@ export class WorkspaceMembersController {
 
   @Delete(':userId')
   @ApiOperation({ summary: 'Видалити учасника або вийти з воркспейсу' })
+  @ApiUuidParams('id', 'userId')
   @ApiOkResponse({ type: MessageResponseDto })
   remove(
     @Param('id', ParseUUIDPipe) id: string,

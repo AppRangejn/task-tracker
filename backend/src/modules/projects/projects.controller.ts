@@ -26,6 +26,7 @@ import { ProjectsService } from './projects.service';
 import { ApiErrors } from '../../common/decorators/api-errors.decorator';
 import { MessageResponseDto } from '../../common/dto/message-response.dto';
 import { ProjectResponseDto } from './dto/project-response.dto';
+import { ApiUuidParams } from '../../common/decorators/api-uuid-params.decorator';
 
 @ApiTags('Projects')
 @ApiBearerAuth()
@@ -42,6 +43,7 @@ export class ProjectsController {
 
   @Post('workspaces/:workspaceId/projects')
   @ApiOperation({ summary: 'Створити проєкт у воркспейсі (OWNER / ADMIN)' })
+  @ApiUuidParams('workspaceId')
   @ApiCreatedResponse({ type: ProjectResponseDto })
   create(
     @Param('workspaceId', ParseUUIDPipe) workspaceId: string,
@@ -53,6 +55,7 @@ export class ProjectsController {
 
   @Get('workspaces/:workspaceId/projects')
   @ApiOperation({ summary: 'Отримати список проєктів воркспейсу' })
+  @ApiUuidParams('workspaceId')
   @ApiOkResponse({ type: [ProjectResponseDto] })
   findAllByWorkspace(
     @Param('workspaceId', ParseUUIDPipe) workspaceId: string,
@@ -63,6 +66,7 @@ export class ProjectsController {
 
   @Get('projects/:id')
   @ApiOperation({ summary: 'Отримати деталі проєкту за ID' })
+  @ApiUuidParams('id')
   @ApiOkResponse({ type: ProjectResponseDto })
   @ApiErrors(HttpStatus.NOT_FOUND)
   findOne(
@@ -74,6 +78,7 @@ export class ProjectsController {
 
   @Patch('projects/:id')
   @ApiOperation({ summary: 'Оновити проєкт (OWNER / ADMIN)' })
+  @ApiUuidParams('id')
   @ApiOkResponse({ type: ProjectResponseDto })
   @ApiErrors(HttpStatus.NOT_FOUND)
   update(
@@ -86,6 +91,7 @@ export class ProjectsController {
 
   @Delete('projects/:id')
   @ApiOperation({ summary: 'Видалити проєкт (тільки OWNER)' })
+  @ApiUuidParams('id')
   @ApiOkResponse({ type: MessageResponseDto })
   @ApiErrors(HttpStatus.NOT_FOUND)
   remove(

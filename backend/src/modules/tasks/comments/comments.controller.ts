@@ -25,8 +25,9 @@ import { UserResponseDto } from '../../users/dto/user-response.dto';
 import { CommentResponseDto } from '../dto/comment-response.dto';
 import { CreateCommentDto } from '../dto/create-comment.dto';
 import { CommentsService } from './comments.service';
+import { ApiUuidParams } from '../../../common/decorators/api-uuid-params.decorator';
 
-@ApiTags('Tasks')
+@ApiTags('Comments')
 @ApiBearerAuth()
 @ApiErrors(
   HttpStatus.BAD_REQUEST,
@@ -42,6 +43,7 @@ export class CommentsController {
 
   @Post(':id/comments')
   @ApiOperation({ summary: 'Додати коментар до задачі' })
+  @ApiUuidParams('id')
   @ApiCreatedResponse({ type: CommentResponseDto })
   create(
     @Param('id', ParseUUIDPipe) id: string,
@@ -53,6 +55,7 @@ export class CommentsController {
 
   @Get(':id/comments')
   @ApiOperation({ summary: 'Отримати коментарі до задачі' })
+  @ApiUuidParams('id')
   @ApiOkResponse({ type: [CommentResponseDto] })
   findAll(
     @Param('id', ParseUUIDPipe) id: string,
@@ -63,6 +66,7 @@ export class CommentsController {
 
   @Patch(':taskId/comments/:commentId')
   @ApiOperation({ summary: 'Оновити власний коментар до задачі' })
+  @ApiUuidParams('taskId', 'commentId')
   @ApiOkResponse({ type: CommentResponseDto })
   update(
     @Param('taskId', ParseUUIDPipe) taskId: string,
@@ -75,6 +79,7 @@ export class CommentsController {
 
   @Delete(':taskId/comments/:commentId')
   @ApiOperation({ summary: 'Видалити власний коментар до задачі' })
+  @ApiUuidParams('taskId', 'commentId')
   @ApiOkResponse({ type: MessageResponseDto })
   remove(
     @Param('taskId', ParseUUIDPipe) taskId: string,

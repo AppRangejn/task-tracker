@@ -13,6 +13,6 @@ export class HealthResponseDto {
   @ApiProperty({ description: 'Секунди від старту процесу' })
   uptime!: number;
 
-  @ApiProperty()
+  @ApiProperty({ format: 'date-time' })
   timestamp!: string;
 }
