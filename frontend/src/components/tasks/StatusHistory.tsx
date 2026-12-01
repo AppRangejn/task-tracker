@@ -1,6 +1,7 @@
 import { Box, Typography } from '@mui/material';
 import type { TaskHistoryItem, TaskStatus } from '../../types/task.types';
-import { formatDateTime, STATUS_LABELS } from '../../utils/taskFormat';
+import { formatDateTime } from '../../utils/taskFormat';
+import { STATUS_LABELS } from '../../constants';
 
 const label = (value: string | null) =>
   value ? (STATUS_LABELS[value as TaskStatus] ?? value) : '—';

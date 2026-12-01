@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { Box, Drawer, Toolbar, Typography } from '@mui/material';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
+import { SIDEBAR_WIDTH } from '../../constants';
+import { ErrorBoundary } from '../common/ErrorBoundary';
 import { useActiveWorkspace } from '../../hooks/useActiveWorkspace';
 import { CreateWorkspaceDialog } from '../workspaces/CreateWorkspaceDialog';
 import { WorkspaceMembersDrawer } from '../workspaces/WorkspaceMembersDrawer';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 
-const SIDEBAR_WIDTH = 260;
-
 export function MainLayout() {
   const { workspace } = useActiveWorkspace();
+  const { pathname } = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [membersFor, setMembersFor] = useState<string | null>(null);
@@ -70,7 +71,9 @@ export function MainLayout() {
       >
         <Toolbar />
         <Box component="main" sx={{ flexGrow: 1, p: { xs: 2, sm: 3 } }}>
-          <Outlet />
+          <ErrorBoundary key={pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </Box>
         <Box
           component="footer"

@@ -4,6 +4,7 @@ import { useGetProjectsQuery } from '../api/workspacesApi';
 import { QueryError } from '../components/common/QueryError';
 import { ProjectBoard } from '../components/tasks/ProjectBoard';
 import { useActiveWorkspace } from '../hooks/useActiveWorkspace';
+import { workspacePath } from '../constants';
 
 export function ProjectBoardPage() {
   const { workspaceId = '', projectId } = useParams();
@@ -38,7 +39,7 @@ export function ProjectBoardPage() {
             color="inherit"
             size="small"
             component={Link}
-            to={`/workspaces/${workspaceId}`}
+            to={workspacePath(workspaceId)}
           >
             До проєктів
           </Button>

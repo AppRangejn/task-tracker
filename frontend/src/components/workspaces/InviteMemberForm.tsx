@@ -1,13 +1,15 @@
-import { Alert, Box, Button, MenuItem, TextField } from '@mui/material';
+import { Box, Button, MenuItem, TextField } from '@mui/material';
 import { useFormik } from 'formik';
 import { useAddWorkspaceMemberMutation } from '../../api/workspacesApi';
 import type { WorkspaceRole } from '../../types/workspace.types';
-import { getApiErrorMessage } from '../../utils/getApiErrorMessage';
 import { isOwner } from '../../utils/permissions';
 import {
   inviteMemberSchema,
   type InviteMemberFormValues,
 } from '../../validation/workspace.schemas';
+import { FormError } from '../common/FormError';
+import { fieldProps } from '../../utils/formik';
+import { ASSIGNABLE_ROLES, WORKSPACE_ROLES } from '../../constants';
 
 interface Props {
   workspaceId: string;
@@ -18,7 +20,7 @@ export function InviteMemberForm({ workspaceId, myRole }: Props) {
   const [addMember, { error, reset }] = useAddWorkspaceMemberMutation();
 
   const formik = useFormik<InviteMemberFormValues>({
-    initialValues: { email: '', role: 'MEMBER' },
+    initialValues: { email: '', role: WORKSPACE_ROLES.member },
     validationSchema: inviteMemberSchema,
     onSubmit: async ({ email, role }, helpers) => {
       const result = await addMember({
@@ -40,19 +42,13 @@ export function InviteMemberForm({ workspaceId, myRole }: Props) {
       }}
       sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}
     >
-      {Boolean(error) && (
-        <Alert severity="error">
-          {getApiErrorMessage(error, 'Не вдалося додати учасника')}
-        </Alert>
-      )}
+      <FormError error={error} fallback={'Не вдалося додати учасника'} />
       <TextField
         fullWidth
         size="small"
         type="email"
         label="Email зареєстрованого користувача"
-        {...formik.getFieldProps('email')}
-        error={formik.touched.email && Boolean(formik.errors.email)}
-        helperText={formik.touched.email && formik.errors.email}
+        {...fieldProps(formik, 'email')}
       />
       <Box sx={{ display: 'flex', gap: 1 }}>
         <TextField
@@ -62,8 +58,13 @@ export function InviteMemberForm({ workspaceId, myRole }: Props) {
           sx={{ minWidth: 140 }}
           {...formik.getFieldProps('role')}
         >
-          <MenuItem value="MEMBER">MEMBER</MenuItem>
-          {isOwner(myRole) && <MenuItem value="ADMIN">ADMIN</MenuItem>}
+          {ASSIGNABLE_ROLES.filter(
+            (role) => role !== WORKSPACE_ROLES.admin || isOwner(myRole),
+          ).map((role) => (
+            <MenuItem key={role} value={role}>
+              {role}
+            </MenuItem>
+          ))}
         </TextField>
         <Button
           type="submit"

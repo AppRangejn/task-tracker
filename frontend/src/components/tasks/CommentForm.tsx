@@ -1,7 +1,8 @@
-import { Alert, Box, Button, TextField } from '@mui/material';
+import { Box, Button, TextField } from '@mui/material';
 import { useFormik } from 'formik';
-import { getApiErrorMessage } from '../../utils/getApiErrorMessage';
 import { commentSchema } from '../../validation/task.schemas';
+import { FormError } from '../common/FormError';
+import { fieldProps } from '../../utils/formik';
 
 interface Props {
   initialContent?: string;
@@ -30,20 +31,14 @@ export function CommentForm({
 
   return (
     <Box component="form" noValidate onSubmit={formik.handleSubmit}>
-      {Boolean(error) && (
-        <Alert severity="error" sx={{ mb: 1 }}>
-          {getApiErrorMessage(error, 'Не вдалося зберегти коментар')}
-        </Alert>
-      )}
+      <FormError error={error} fallback={'Не вдалося зберегти коментар'} />
       <TextField
         fullWidth
         multiline
         minRows={2}
         size="small"
         label={label}
-        {...formik.getFieldProps('content')}
-        error={Boolean(formik.touched.content && formik.errors.content)}
-        helperText={formik.touched.content && formik.errors.content}
+        {...fieldProps(formik, 'content')}
       />
       <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
         <Button

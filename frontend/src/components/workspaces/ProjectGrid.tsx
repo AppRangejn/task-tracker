@@ -1,30 +1,21 @@
-import { useState } from 'react';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
-import {
-  Box,
-  Card,
-  CardActionArea,
-  CardContent,
-  IconButton,
-  Skeleton,
-  Tooltip,
-  Typography,
-} from '@mui/material';
-import { Link } from 'react-router-dom';
+import { Box, Skeleton } from '@mui/material';
 import {
   useDeleteProjectMutation,
   useGetProjectsQuery,
 } from '../../api/workspacesApi';
+import { PROJECT_CARD_HEIGHT, PROJECT_CARD_MIN_WIDTH } from '../../constants';
+import { useConfirmation } from '../../hooks/useConfirmation';
 import type { Project, Workspace } from '../../types/workspace.types';
-import { isOwner } from '../../utils/permissions';
+import { canManage, isOwner } from '../../utils/permissions';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { EmptyState } from '../common/EmptyState';
 import { QueryError } from '../common/QueryError';
+import { ProjectCard } from './ProjectCard';
 
 const gridSx = {
   display: 'grid',
   gap: 2,
-  gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))',
+  gridTemplateColumns: `repeat(auto-fill, minmax(min(${PROJECT_CARD_MIN_WIDTH}px, 100%), 1fr))`,
 };
 
 export function ProjectGrid({ workspace }: { workspace: Workspace }) {
@@ -34,23 +25,13 @@ export function ProjectGrid({ workspace }: { workspace: Workspace }) {
     refetch,
   } = useGetProjectsQuery(workspace.id);
   const [deleteProject, deleteState] = useDeleteProjectMutation();
-  const [deleting, setDeleting] = useState<Project | null>(null);
+  const deletion = useConfirmation<Project>({
+    action: ({ id }) =>
+      deleteProject({ workspaceId: workspace.id, projectId: id }),
+    reset: deleteState.reset,
+  });
 
-  const closeConfirm = () => {
-    setDeleting(null);
-    deleteState.reset();
-  };
-
-  const confirmDelete = async () => {
-    if (!deleting) return;
-    const result = await deleteProject({
-      workspaceId: workspace.id,
-      projectId: deleting.id,
-    });
-    if (!result.error) closeConfirm();
-  };
-
-  if (error) {
+  if (error && !projects) {
     return (
       <QueryError
         error={error}
@@ -64,7 +45,7 @@ export function ProjectGrid({ workspace }: { workspace: Workspace }) {
     return (
       <Box sx={gridSx} aria-busy="true">
         {[0, 1, 2].map((key) => (
-          <Skeleton key={key} variant="rounded" height={140} />
+          <Skeleton key={key} variant="rounded" height={PROJECT_CARD_HEIGHT} />
         ))}
       </Box>
     );
@@ -76,72 +57,36 @@ export function ProjectGrid({ workspace }: { workspace: Workspace }) {
         <EmptyState
           title="Проєктів ще немає"
           description={
-            workspace.myRole === 'MEMBER'
-              ? 'Проєкт може створити власник або адміністратор.'
-              : 'Створіть перший проєкт цього workspace.'
+            canManage(workspace.myRole)
+              ? 'Створіть перший проєкт цього workspace.'
+              : 'Проєкт може створити власник або адміністратор.'
           }
         />
       ) : (
         <Box sx={gridSx}>
           {projects.map((project) => (
-            <Card
+            <ProjectCard
               key={project.id}
-              variant="outlined"
-              sx={{ position: 'relative' }}
-            >
-              <CardActionArea
-                component={Link}
-                to={`/workspaces/${workspace.id}/projects/${project.id}`}
-                sx={{ height: '100%', minHeight: 140 }}
-              >
-                <CardContent sx={{ overflowWrap: 'anywhere' }}>
-                  <Typography variant="h6" component="h2" sx={{ pr: 5 }}>
-                    {project.name}
-                  </Typography>
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{
-                      display: '-webkit-box',
-                      WebkitLineClamp: 3,
-                      WebkitBoxOrient: 'vertical',
-                      overflow: 'hidden',
-                      mb: 1,
-                    }}
-                  >
-                    {project.description || 'Без опису'}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    Задач: {project._count.tasks}
-                  </Typography>
-                </CardContent>
-              </CardActionArea>
-
-              {isOwner(workspace.myRole) && (
-                <Tooltip title="Видалити проєкт">
-                  <IconButton
-                    aria-label={`Видалити проєкт ${project.name}`}
-                    onClick={() => setDeleting(project)}
-                    sx={{ position: 'absolute', top: 8, right: 8 }}
-                  >
-                    <DeleteOutlineIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              )}
-            </Card>
+              project={project}
+              onDelete={
+                isOwner(workspace.myRole)
+                  ? () => deletion.request(project)
+                  : undefined
+              }
+            />
           ))}
         </Box>
       )}
 
       <ConfirmDialog
-        open={deleting !== null}
+        open={deletion.isOpen}
         title="Видалити проєкт?"
-        message={`Проєкт «${deleting?.name ?? ''}» буде видалено разом з усіма задачами. Дію не можна скасувати.`}
+        message={`Проєкт «${deletion.target?.name ?? ''}» буде видалено разом з усіма задачами. Дію не можна скасувати.`}
         confirmLabel="Видалити"
         isLoading={deleteState.isLoading}
         error={deleteState.error}
-        onConfirm={() => void confirmDelete()}
-        onClose={closeConfirm}
+        onConfirm={deletion.confirm}
+        onClose={deletion.cancel}
       />
     </>
   );

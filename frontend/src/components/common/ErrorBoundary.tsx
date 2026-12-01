@@ -25,7 +25,7 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <Box
           sx={{
-            minHeight: '100vh',
+            minHeight: '60vh',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',

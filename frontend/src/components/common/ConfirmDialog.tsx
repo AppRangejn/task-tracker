@@ -1,5 +1,4 @@
 import {
-  Alert,
   Button,
   Dialog,
   DialogActions,
@@ -7,7 +6,7 @@ import {
   DialogContentText,
   DialogTitle,
 } from '@mui/material';
-import { getApiErrorMessage } from '../../utils/getApiErrorMessage';
+import { FormError } from './FormError';
 
 interface Props {
   open: boolean;
@@ -39,11 +38,7 @@ export function ConfirmDialog({
     >
       <DialogTitle>{title}</DialogTitle>
       <DialogContent>
-        {Boolean(error) && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {getApiErrorMessage(error)}
-          </Alert>
-        )}
+        <FormError error={error} />
         <DialogContentText sx={{ overflowWrap: 'anywhere' }}>
           {message}
         </DialogContentText>

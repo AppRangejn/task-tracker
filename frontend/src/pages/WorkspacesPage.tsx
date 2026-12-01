@@ -8,6 +8,7 @@ import { CreateWorkspaceDialog } from '../components/workspaces/CreateWorkspaceD
 import { ProjectGrid } from '../components/workspaces/ProjectGrid';
 import { WorkspaceHeader } from '../components/workspaces/WorkspaceHeader';
 import { useActiveWorkspace } from '../hooks/useActiveWorkspace';
+import { ROUTES, workspacePath } from '../constants';
 
 export function WorkspacesPage() {
   const { workspaces, workspaceId, workspace, isFetching, error, refetch } =
@@ -35,7 +36,7 @@ export function WorkspacesPage() {
 
   if (!workspaceId) {
     if (workspaces.length > 0) {
-      return <Navigate to={`/workspaces/${workspaces[0].id}`} replace />;
+      return <Navigate to={workspacePath(workspaces[0].id)} replace />;
     }
     return (
       <>
@@ -70,7 +71,7 @@ export function WorkspacesPage() {
             color="inherit"
             size="small"
             component={Link}
-            to="/workspaces"
+            to={ROUTES.workspaces}
           >
             До списку
           </Button>

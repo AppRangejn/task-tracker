@@ -9,23 +9,18 @@ import { canManage, isOwner } from '../../utils/permissions';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { CreateProjectDialog } from './CreateProjectDialog';
 import { RoleChip } from './RoleChip';
+import { ROUTES } from '../../constants';
+import { useConfirmation } from '../../hooks/useConfirmation';
 
 export function WorkspaceHeader({ workspace }: { workspace: Workspace }) {
   const navigate = useNavigate();
   const [createOpen, setCreateOpen] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleteWorkspace, deleteState] = useDeleteWorkspaceMutation();
-
-  const closeConfirm = () => {
-    setConfirmOpen(false);
-    deleteState.reset();
-  };
-
-  const confirmDelete = async () => {
-    const result = await deleteWorkspace(workspace.id);
-    if (result.error) return;
-    await navigate('/workspaces', { replace: true });
-  };
+  const deletion = useConfirmation<string>({
+    action: deleteWorkspace,
+    reset: deleteState.reset,
+    onSuccess: () => void navigate(ROUTES.workspaces, { replace: true }),
+  });
 
   return (
     <Box
@@ -64,7 +59,7 @@ export function WorkspaceHeader({ workspace }: { workspace: Workspace }) {
           color="error"
           variant="outlined"
           startIcon={<DeleteOutlineIcon />}
-          onClick={() => setConfirmOpen(true)}
+          onClick={() => deletion.request(workspace.id)}
         >
           Видалити workspace
         </Button>
@@ -76,14 +71,14 @@ export function WorkspaceHeader({ workspace }: { workspace: Workspace }) {
         onClose={() => setCreateOpen(false)}
       />
       <ConfirmDialog
-        open={confirmOpen}
+        open={deletion.isOpen}
         title="Видалити workspace?"
         message={`«${workspace.name}» буде видалено разом з усіма проєктами та задачами. Дію не можна скасувати.`}
         confirmLabel="Видалити"
         isLoading={deleteState.isLoading}
         error={deleteState.error}
-        onConfirm={() => void confirmDelete()}
-        onClose={closeConfirm}
+        onConfirm={deletion.confirm}
+        onClose={deletion.cancel}
       />
     </Box>
   );

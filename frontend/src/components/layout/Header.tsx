@@ -11,6 +11,7 @@ import {
 import { Link } from 'react-router-dom';
 import { useLogoutUserMutation } from '../../api/authApi';
 import { useAppSelector } from '../../hooks/hooks';
+import { ROUTES } from '../../constants';
 
 export function Header({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   const userName = useAppSelector((state) => state.auth.user?.name);
@@ -36,7 +37,7 @@ export function Header({ onToggleSidebar }: { onToggleSidebar: () => void }) {
           <Typography
             variant="h6"
             component={Link}
-            to="/workspaces"
+            to={ROUTES.workspaces}
             noWrap
             sx={{ color: 'inherit', textDecoration: 'none', fontWeight: 600 }}
           >

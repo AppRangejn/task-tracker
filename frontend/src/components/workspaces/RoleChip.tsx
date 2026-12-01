@@ -1,12 +1,7 @@
-import { Chip, type ChipProps } from '@mui/material';
+import { Chip } from '@mui/material';
+import { ROLE_COLORS } from '../../constants';
 import type { WorkspaceRole } from '../../types/workspace.types';
 
-const COLORS: Record<WorkspaceRole, ChipProps['color']> = {
-  OWNER: 'primary',
-  ADMIN: 'info',
-  MEMBER: 'default',
-};
-
 export function RoleChip({ role }: { role: WorkspaceRole }) {
-  return <Chip size="small" label={role} color={COLORS[role]} />;
+  return <Chip size="small" label={role} color={ROLE_COLORS[role]} />;
 }

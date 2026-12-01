@@ -1,5 +1,4 @@
 import {
-  Alert,
   Button,
   Dialog,
   DialogActions,
@@ -9,8 +8,9 @@ import {
 } from '@mui/material';
 import { useFormik } from 'formik';
 import { useCreateProjectMutation } from '../../api/workspacesApi';
-import { getApiErrorMessage } from '../../utils/getApiErrorMessage';
 import { projectSchema } from '../../validation/project.schemas';
+import { FormError } from '../common/FormError';
+import { fieldProps } from '../../utils/formik';
 
 interface Props {
   open: boolean;
@@ -46,19 +46,13 @@ function CreateProjectForm({ workspaceId, onClose }: Omit<Props, 'open'>) {
     <form onSubmit={formik.handleSubmit} noValidate>
       <DialogTitle>Новий проєкт</DialogTitle>
       <DialogContent>
-        {Boolean(error) && (
-          <Alert severity="error" sx={{ mb: 1 }}>
-            {getApiErrorMessage(error, 'Не вдалося створити проєкт')}
-          </Alert>
-        )}
+        <FormError error={error} fallback={'Не вдалося створити проєкт'} />
         <TextField
           autoFocus
           fullWidth
           margin="dense"
           label="Назва"
-          {...formik.getFieldProps('name')}
-          error={formik.touched.name && Boolean(formik.errors.name)}
-          helperText={formik.touched.name && formik.errors.name}
+          {...fieldProps(formik, 'name')}
         />
         <TextField
           fullWidth
@@ -66,11 +60,7 @@ function CreateProjectForm({ workspaceId, onClose }: Omit<Props, 'open'>) {
           minRows={3}
           margin="dense"
           label="Опис (необовʼязково)"
-          {...formik.getFieldProps('description')}
-          error={
-            formik.touched.description && Boolean(formik.errors.description)
-          }
-          helperText={formik.touched.description && formik.errors.description}
+          {...fieldProps(formik, 'description')}
         />
       </DialogContent>
       <DialogActions>

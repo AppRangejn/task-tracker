@@ -1,27 +1,16 @@
 import { useState } from 'react';
-import { Box, Chip, Typography, type ChipProps } from '@mui/material';
 import { useGetWorkspaceMembersQuery } from '../../api/workspacesApi';
-import {
-  useProjectSocket,
-  type RealtimeStatus,
-} from '../../hooks/useProjectSocket';
+import { DEFAULT_TASK_STATUS, TASK_STATUSES } from '../../constants';
+import { useProjectSocket } from '../../hooks/useProjectSocket';
 import { useTaskSearchParams } from '../../hooks/useTaskSearchParams';
 import type { TaskStatus } from '../../types/task.types';
 import type { Project, Workspace } from '../../types/workspace.types';
+import { QueryError } from '../common/QueryError';
 import { KanbanBoard } from './KanbanBoard';
+import { ProjectHeader } from './ProjectHeader';
 import { TaskDetailsDrawer } from './TaskDetailsDrawer';
 import { TaskFilterBar } from './TaskFilterBar';
 import { TaskFormDialog } from './TaskFormDialog';
-
-const REALTIME: Record<
-  RealtimeStatus,
-  { label: string; color: ChipProps['color'] }
-> = {
-  connecting: { label: 'Підключення…', color: 'default' },
-  online: { label: 'Онлайн', color: 'success' },
-  offline: { label: 'Офлайн', color: 'warning' },
-  denied: { label: 'Немає доступу', color: 'error' },
-};
 
 interface Props {
   project: Project;
@@ -30,67 +19,56 @@ interface Props {
 
 export function ProjectBoard({ project, workspace }: Props) {
   const realtime = useProjectSocket(project.id, workspace.id);
-  const { data: members = [] } = useGetWorkspaceMembersQuery(workspace.id);
-  const { filters, taskId, setParam, resetFilters } = useTaskSearchParams();
+  const members = useGetWorkspaceMembersQuery(workspace.id);
+  const search = useTaskSearchParams();
   const [creatingIn, setCreatingIn] = useState<TaskStatus | null>(null);
+  const memberList = members.currentData ?? [];
 
   return (
     <>
-      <Box sx={{ overflowWrap: 'anywhere', mb: 2 }}>
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1.5,
-            flexWrap: 'wrap',
-          }}
-        >
-          <Typography variant="h4" component="h1">
-            {project.name}
-          </Typography>
-          <Chip
-            size="small"
-            variant="outlined"
-            role="status"
-            {...REALTIME[realtime]}
-          />
-        </Box>
-        {project.description && (
-          <Typography color="text.secondary">{project.description}</Typography>
-        )}
-      </Box>
+      <ProjectHeader project={project} realtime={realtime} />
+
+      {Boolean(members.error) && (
+        <QueryError
+          error={members.error}
+          fallback="Не вдалося завантажити учасників"
+          onRetry={() => void members.refetch()}
+        />
+      )}
 
       <TaskFilterBar
-        filters={filters}
-        members={members}
-        onChange={setParam}
-        onReset={resetFilters}
-        onCreate={() => setCreatingIn('TODO')}
+        status={search.status}
+        filters={search.filters}
+        members={memberList}
+        onChange={search.setFilter}
+        onReset={search.resetFilters}
+        onCreate={() => setCreatingIn(search.status ?? DEFAULT_TASK_STATUS)}
       />
 
       <KanbanBoard
         projectId={project.id}
-        filters={filters}
-        onOpen={(id) => setParam('task', id)}
+        statuses={search.status ? [search.status] : TASK_STATUSES}
+        filters={search.filters}
+        onOpen={search.openTask}
         onCreate={setCreatingIn}
       />
 
       <TaskFormDialog
         open={creatingIn !== null}
         task={null}
-        initialStatus={creatingIn ?? 'TODO'}
+        initialStatus={creatingIn ?? DEFAULT_TASK_STATUS}
         projectId={project.id}
         workspaceId={workspace.id}
-        members={members}
+        members={memberList}
         onClose={() => setCreatingIn(null)}
       />
 
       <TaskDetailsDrawer
-        taskId={taskId}
+        taskId={search.taskId}
         projectId={project.id}
         workspace={workspace}
-        members={members}
-        onClose={() => setParam('task', null)}
+        members={memberList}
+        onClose={() => search.openTask(null)}
       />
     </>
   );

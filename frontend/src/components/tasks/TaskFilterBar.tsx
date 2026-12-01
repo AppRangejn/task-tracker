@@ -1,18 +1,27 @@
 import AddIcon from '@mui/icons-material/Add';
-import { Box, Button, MenuItem, TextField } from '@mui/material';
-import { TASK_PRIORITIES, type TaskFilters } from '../../types/task.types';
+import { Box, Button, MenuItem } from '@mui/material';
+import {
+  PRIORITY_LABELS,
+  STATUS_LABELS,
+  TASK_PRIORITIES,
+  TASK_STATUSES,
+} from '../../constants';
+import type { FilterKey } from '../../hooks/useTaskSearchParams';
+import type { TaskFilters, TaskStatus } from '../../types/task.types';
 import type { WorkspaceMember } from '../../types/workspace.types';
-import { PRIORITY_LABELS } from '../../utils/taskFormat';
+import { FilterSelect } from './FilterSelect';
 
 interface Props {
+  status?: TaskStatus;
   filters: TaskFilters;
   members: WorkspaceMember[];
-  onChange: (key: 'assigneeId' | 'priority', value: string | null) => void;
+  onChange: (key: FilterKey, value: string) => void;
   onReset: () => void;
   onCreate: () => void;
 }
 
 export function TaskFilterBar({
+  status = undefined,
   filters,
   members,
   onChange,
@@ -25,15 +34,22 @@ export function TaskFilterBar({
 
   return (
     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
-      <TextField
-        select
-        size="small"
+      <FilterSelect
+        label="Статус"
+        value={status ?? ''}
+        onChange={(value) => onChange('status', value)}
+      >
+        {TASK_STATUSES.map((item) => (
+          <MenuItem key={item} value={item}>
+            {STATUS_LABELS[item]}
+          </MenuItem>
+        ))}
+      </FilterSelect>
+      <FilterSelect
         label="Виконавець"
         value={assigneeId}
-        onChange={(event) => onChange('assigneeId', event.target.value)}
-        sx={{ minWidth: 200 }}
+        onChange={(value) => onChange('assigneeId', value)}
       >
-        <MenuItem value="">Усі</MenuItem>
         {members.map((member) => (
           <MenuItem key={member.userId} value={member.userId}>
             {member.user.name}
@@ -42,23 +58,19 @@ export function TaskFilterBar({
         {unknownAssignee && (
           <MenuItem value={assigneeId}>Невідомий користувач</MenuItem>
         )}
-      </TextField>
-      <TextField
-        select
-        size="small"
+      </FilterSelect>
+      <FilterSelect
         label="Пріоритет"
         value={priority}
-        onChange={(event) => onChange('priority', event.target.value)}
-        sx={{ minWidth: 160 }}
+        onChange={(value) => onChange('priority', value)}
       >
-        <MenuItem value="">Усі</MenuItem>
         {TASK_PRIORITIES.map((item) => (
           <MenuItem key={item} value={item}>
             {PRIORITY_LABELS[item]}
           </MenuItem>
         ))}
-      </TextField>
-      <Button onClick={onReset} disabled={!assigneeId && !priority}>
+      </FilterSelect>
+      <Button onClick={onReset} disabled={!status && !assigneeId && !priority}>
         Скинути фільтри
       </Button>
       <Box sx={{ flexGrow: 1 }} />

@@ -1,52 +1,72 @@
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  SEARCH_PARAMS,
   TASK_PRIORITIES,
-  type TaskFilters,
-  type TaskPriority,
-} from '../types/task.types';
+  TASK_STATUSES,
+  UUID_PATTERN,
+} from '../constants';
+import type { TaskFilters, TaskStatus } from '../types/task.types';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export type FilterKey = 'status' | 'assigneeId' | 'priority';
+
+const FILTER_KEYS: readonly FilterKey[] = ['status', 'assigneeId', 'priority'];
+
+const oneOf = <T extends string>(options: readonly T[], value: string | null) =>
+  options.find((option) => option === value);
+
+const uuidOrNull = (value: string | null) =>
+  value && UUID_PATTERN.test(value) ? value : null;
 
 export function useTaskSearchParams() {
   const [params, setParams] = useSearchParams();
 
-  const assignee = params.get('assigneeId') ?? '';
-  const priority = params.get('priority') as TaskPriority | null;
+  const status: TaskStatus | undefined = oneOf(
+    TASK_STATUSES,
+    params.get(SEARCH_PARAMS.status),
+  );
   const filters: TaskFilters = {
-    assigneeId: UUID.test(assignee) ? assignee : undefined,
-    priority:
-      priority && TASK_PRIORITIES.includes(priority) ? priority : undefined,
+    assigneeId: uuidOrNull(params.get(SEARCH_PARAMS.assigneeId)) ?? undefined,
+    priority: oneOf(TASK_PRIORITIES, params.get(SEARCH_PARAMS.priority)),
   };
-  const task = params.get('task') ?? '';
-  const taskId = UUID.test(task) ? task : null;
+  const taskId = uuidOrNull(params.get(SEARCH_PARAMS.task));
 
-  const setParam = useCallback(
-    (key: 'assigneeId' | 'priority' | 'task', value: string | null) => {
+  const update = useCallback(
+    (changes: [string, string | null][], replace: boolean) => {
       setParams(
         (current) => {
           const next = new URLSearchParams(current);
-          if (value) next.set(key, value);
-          else next.delete(key);
+          for (const [key, value] of changes) {
+            if (value) next.set(key, value);
+            else next.delete(key);
+          }
           return next;
         },
-        { replace: key !== 'task' },
+        { replace },
       );
     },
     [setParams],
   );
 
-  const resetFilters = useCallback(() => {
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        next.delete('assigneeId');
-        next.delete('priority');
-        return next;
-      },
-      { replace: true },
-    );
-  }, [setParams]);
+  const setFilter = useCallback(
+    (key: FilterKey, value: string) =>
+      update([[SEARCH_PARAMS[key], value]], true),
+    [update],
+  );
 
-  return { filters, taskId, setParam, resetFilters };
+  const resetFilters = useCallback(
+    () =>
+      update(
+        FILTER_KEYS.map((key) => [SEARCH_PARAMS[key], null]),
+        true,
+      ),
+    [update],
+  );
+
+  const openTask = useCallback(
+    (id: string | null) => update([[SEARCH_PARAMS.task, id]], false),
+    [update],
+  );
+
+  return { status, filters, taskId, setFilter, resetFilters, openTask };
 }

@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Box, Skeleton, Typography } from '@mui/material';
 import {
   useAddCommentMutation,
@@ -11,6 +10,7 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { QueryError } from '../common/QueryError';
 import { CommentForm } from './CommentForm';
 import { CommentItem } from './CommentItem';
+import { useConfirmation } from '../../hooks/useConfirmation';
 
 export function CommentsSection({ task }: { task: Task }) {
   const userId = useAppSelector((state) => state.auth.user?.id);
@@ -21,18 +21,10 @@ export function CommentsSection({ task }: { task: Task }) {
   } = useGetCommentsQuery(task.id);
   const [addComment, addState] = useAddCommentMutation();
   const [deleteComment, deleteState] = useDeleteCommentMutation();
-  const [deleting, setDeleting] = useState<TaskComment | null>(null);
-
-  const closeConfirm = () => {
-    setDeleting(null);
-    deleteState.reset();
-  };
-
-  const confirmDelete = async () => {
-    if (!deleting) return;
-    const result = await deleteComment({ task, commentId: deleting.id });
-    if (!result.error) closeConfirm();
-  };
+  const deletion = useConfirmation<TaskComment>({
+    action: ({ id }) => deleteComment({ task, commentId: id }),
+    reset: deleteState.reset,
+  });
 
   return (
     <Box component="section">
@@ -63,7 +55,7 @@ export function CommentsSection({ task }: { task: Task }) {
             key={comment.id}
             comment={comment}
             isOwn={comment.authorId === userId}
-            onDelete={setDeleting}
+            onDelete={deletion.request}
           />
         ))}
       </Box>
@@ -79,14 +71,14 @@ export function CommentsSection({ task }: { task: Task }) {
       />
 
       <ConfirmDialog
-        open={deleting !== null}
+        open={deletion.isOpen}
         title="Видалити коментар?"
         message="Дію не можна скасувати."
         confirmLabel="Видалити"
         isLoading={deleteState.isLoading}
         error={deleteState.error}
-        onConfirm={() => void confirmDelete()}
-        onClose={closeConfirm}
+        onConfirm={deletion.confirm}
+        onClose={deletion.cancel}
       />
     </Box>
   );

@@ -1,19 +1,14 @@
 import { useDroppable } from '@dnd-kit/core';
-import AddIcon from '@mui/icons-material/Add';
+import { Box, Button, Paper, Skeleton, Typography } from '@mui/material';
 import {
-  Box,
-  Button,
-  Chip,
-  IconButton,
-  Paper,
-  Skeleton,
-  Tooltip,
-  Typography,
-} from '@mui/material';
-import { useGetColumnTasksInfiniteQuery } from '../../api/tasksApi';
+  KANBAN_COLUMN_MIN_HEIGHT,
+  STATUS_LABELS,
+  TASK_SKELETON_HEIGHT,
+} from '../../constants';
+import { useColumnTasks } from '../../hooks/useColumnTasks';
 import type { TaskFilters, TaskStatus } from '../../types/task.types';
-import { STATUS_LABELS } from '../../utils/taskFormat';
 import { QueryError } from '../common/QueryError';
+import { ColumnHeader } from './ColumnHeader';
 import { TaskCard } from './TaskCard';
 
 interface Props {
@@ -34,25 +29,7 @@ export function KanbanColumn({
   onCreate,
 }: Props) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
-  const {
-    currentData: data,
-    error,
-    refetch,
-    hasNextPage,
-    fetchNextPage,
-    isFetchingNextPage,
-    isFetching,
-  } = useGetColumnTasksInfiniteQuery(
-    { projectId, status, ...filters },
-    { refetchOnFocus: false },
-  );
-
-  const tasks = [
-    ...new Map(
-      data?.pages.flatMap((page) => page.items).map((task) => [task.id, task]),
-    ).values(),
-  ];
-  const total = data?.pages.at(-1)?.meta.total;
+  const column = useColumnTasks({ projectId, status, ...filters });
   const filtered = Boolean(filters.assigneeId || filters.priority);
 
   return (
@@ -63,7 +40,7 @@ export function KanbanColumn({
       variant="outlined"
       sx={{
         p: 1.5,
-        minHeight: 240,
+        minHeight: KANBAN_COLUMN_MIN_HEIGHT,
         minWidth: 0,
         display: 'flex',
         flexDirection: 'column',
@@ -73,39 +50,32 @@ export function KanbanColumn({
         borderStyle: isOver ? 'dashed' : 'solid',
       }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 600 }}>
-          {STATUS_LABELS[status]}
-        </Typography>
-        {total !== undefined && <Chip size="small" label={total} />}
-        <Box sx={{ flexGrow: 1 }} />
-        <Tooltip title="Додати задачу">
-          <IconButton
-            size="small"
-            aria-label={`Додати задачу в ${STATUS_LABELS[status]}`}
-            onClick={() => onCreate(status)}
-          >
-            <AddIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-      </Box>
+      <ColumnHeader
+        status={status}
+        total={column.total}
+        onCreate={() => onCreate(status)}
+      />
 
-      {Boolean(error) && (
+      {Boolean(column.error) && (
         <QueryError
-          error={error}
+          error={column.error}
           fallback="Не вдалося завантажити задачі"
-          onRetry={() => void refetch()}
+          onRetry={() => void column.refetch()}
         />
       )}
 
-      {!data && !error && (
+      {!column.isLoaded && !column.error && (
         <Box aria-busy="true">
-          <Skeleton variant="rounded" height={88} sx={{ mb: 1 }} />
-          <Skeleton variant="rounded" height={88} />
+          <Skeleton
+            variant="rounded"
+            height={TASK_SKELETON_HEIGHT}
+            sx={{ mb: 1 }}
+          />
+          <Skeleton variant="rounded" height={TASK_SKELETON_HEIGHT} />
         </Box>
       )}
 
-      {data && tasks.length === 0 && (
+      {column.isLoaded && column.tasks.length === 0 && (
         <Typography
           variant="body2"
           color="text.secondary"
@@ -115,7 +85,7 @@ export function KanbanColumn({
         </Typography>
       )}
 
-      {tasks.map((task) => (
+      {column.tasks.map((task) => (
         <TaskCard
           key={task.id}
           task={task}
@@ -124,12 +94,12 @@ export function KanbanColumn({
         />
       ))}
 
-      {hasNextPage && (
+      {column.hasNextPage && (
         <Button
           size="small"
-          loading={isFetchingNextPage}
-          disabled={isFetching}
-          onClick={() => void fetchNextPage()}
+          loading={column.isFetchingNextPage}
+          disabled={column.isFetching}
+          onClick={() => void column.fetchNextPage()}
         >
           Показати ще
         </Button>

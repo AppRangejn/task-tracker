@@ -19,6 +19,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useGetProjectsQuery } from '../../api/workspacesApi';
 import { useActiveWorkspace } from '../../hooks/useActiveWorkspace';
 import { getApiErrorMessage } from '../../utils/getApiErrorMessage';
+import { projectPath, workspacePath } from '../../constants';
 
 interface Props {
   onCreateWorkspace: () => void;
@@ -50,7 +51,7 @@ export function Sidebar({
         value={workspace?.id ?? ''}
         disabled={workspaces.length === 0}
         onChange={(event) => {
-          void navigate(`/workspaces/${event.target.value}`);
+          void navigate(workspacePath(event.target.value));
           onNavigate();
         }}
       >
@@ -101,7 +102,7 @@ export function Sidebar({
           <ListItemButton
             key={project.id}
             component={Link}
-            to={`/workspaces/${project.workspaceId}/projects/${project.id}`}
+            to={projectPath(project.workspaceId, project.id)}
             selected={project.id === projectId}
             onClick={onNavigate}
             sx={{ borderRadius: 1, mb: 0.5 }}

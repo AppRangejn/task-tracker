@@ -1,5 +1,4 @@
 import {
-  Alert,
   Button,
   Dialog,
   DialogActions,
@@ -10,8 +9,10 @@ import {
 import { useFormik } from 'formik';
 import { useNavigate } from 'react-router-dom';
 import { useCreateWorkspaceMutation } from '../../api/workspacesApi';
-import { getApiErrorMessage } from '../../utils/getApiErrorMessage';
 import { workspaceSchema } from '../../validation/workspace.schemas';
+import { FormError } from '../common/FormError';
+import { fieldProps } from '../../utils/formik';
+import { workspacePath } from '../../constants';
 
 interface Props {
   open: boolean;
@@ -37,7 +38,7 @@ function CreateWorkspaceForm({ onClose }: Pick<Props, 'onClose'>) {
       const result = await createWorkspace({ name: name.trim() });
       if (result.data) {
         onClose();
-        await navigate(`/workspaces/${result.data.id}`);
+        await navigate(workspacePath(result.data.id));
       }
     },
   });
@@ -46,19 +47,13 @@ function CreateWorkspaceForm({ onClose }: Pick<Props, 'onClose'>) {
     <form onSubmit={formik.handleSubmit} noValidate>
       <DialogTitle>Новий workspace</DialogTitle>
       <DialogContent>
-        {Boolean(error) && (
-          <Alert severity="error" sx={{ mb: 1 }}>
-            {getApiErrorMessage(error, 'Не вдалося створити workspace')}
-          </Alert>
-        )}
+        <FormError error={error} fallback={'Не вдалося створити workspace'} />
         <TextField
           autoFocus
           fullWidth
           margin="dense"
           label="Назва"
-          {...formik.getFieldProps('name')}
-          error={formik.touched.name && Boolean(formik.errors.name)}
-          helperText={formik.touched.name && formik.errors.name}
+          {...fieldProps(formik, 'name')}
         />
       </DialogContent>
       <DialogActions>
