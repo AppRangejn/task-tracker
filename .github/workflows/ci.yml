@@ -6,7 +6,6 @@ on:
   pull_request:
     branches: [main]
 
-# A newer push to the same branch or PR cancels the outdated run.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -71,8 +70,6 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
-    # Every variable read by backend/src/config (see backend/.env.example).
-    # The secrets are throwaway values for the CI database only.
     env:
       NODE_ENV: test
       PORT: 4000
@@ -97,7 +94,6 @@ jobs:
 
       - run: npm ci
 
-      # The generated client is not committed; lint and tsc need its types.
       - name: Generate Prisma Client
         run: npx prisma generate
 
