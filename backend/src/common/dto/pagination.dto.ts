@@ -1,20 +1,30 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import { PAGINATION } from '../constants';
 
 export class PaginationQueryDto {
-  @ApiPropertyOptional({ default: 1, minimum: 1 })
+  @ApiPropertyOptional({
+    default: PAGINATION.defaultPage,
+    minimum: 1,
+    maximum: PAGINATION.maxPage,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  page: number = 1;
+  @Max(PAGINATION.maxPage)
+  page: number = PAGINATION.defaultPage;
 
-  @ApiPropertyOptional({ default: 20, minimum: 1, maximum: 100 })
+  @ApiPropertyOptional({
+    default: PAGINATION.defaultLimit,
+    minimum: 1,
+    maximum: PAGINATION.maxLimit,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
-  limit: number = 20;
+  @Max(PAGINATION.maxLimit)
+  limit: number = PAGINATION.defaultLimit;
 }

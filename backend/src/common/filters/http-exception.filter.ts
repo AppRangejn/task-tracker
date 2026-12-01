@@ -9,10 +9,6 @@ import {
 import { Request, Response } from 'express';
 import { Prisma } from '../../generated/prisma/client';
 
-/**
- * Prisma errors that are caused by the request (races, stale ids) rather than
- * by a server fault. Everything else is reported as 500 without details.
- */
 const PRISMA_ERROR_MAP: Record<
   string,
   { status: HttpStatus; message: string }
@@ -24,6 +20,17 @@ const PRISMA_ERROR_MAP: Record<
   },
   P2025: { status: HttpStatus.NOT_FOUND, message: 'Resource not found' },
 };
+
+const isExposedClientError = (
+  error: unknown,
+): error is Error & { status: number } =>
+  error instanceof Error &&
+  'expose' in error &&
+  error.expose === true &&
+  'status' in error &&
+  typeof error.status === 'number' &&
+  error.status >= 400 &&
+  error.status < 500;
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -54,6 +61,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       PRISMA_ERROR_MAP[exception.code]
     ) {
       ({ status, message } = PRISMA_ERROR_MAP[exception.code]);
+    } else if (isExposedClientError(exception)) {
+      ({ status, message } = exception);
     }
 
     if (status >= 500) {

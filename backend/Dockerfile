@@ -7,7 +7,6 @@ RUN npm ci
 
 COPY . .
 
-# prisma generate does not connect to the DB, but prisma.config.ts requires the variable.
 RUN DATABASE_URL="postgresql://build:build@localhost:5432/build" npx prisma generate \
   && npm run build \
   && npm prune --omit=dev

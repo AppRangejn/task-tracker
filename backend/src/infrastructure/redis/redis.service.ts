@@ -1,6 +1,10 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
+import {
+  REDIS_COMMAND_TIMEOUT_MS,
+  REDIS_MAX_RETRIES_PER_REQUEST,
+} from '../../common/constants';
 
 @Injectable()
 export class RedisService implements OnModuleDestroy {
@@ -11,6 +15,8 @@ export class RedisService implements OnModuleDestroy {
     this.client = new Redis({
       host: this.configService.getOrThrow<string>('redis.host'),
       port: this.configService.getOrThrow<number>('redis.port'),
+      commandTimeout: REDIS_COMMAND_TIMEOUT_MS,
+      maxRetriesPerRequest: REDIS_MAX_RETRIES_PER_REQUEST,
     });
 
     this.client.on('connect', () => {

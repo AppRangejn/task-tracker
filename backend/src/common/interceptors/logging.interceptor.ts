@@ -9,7 +9,6 @@ import {
 import { Request, Response } from 'express';
 import { Observable, tap } from 'rxjs';
 
-/** Logs method, URL, status and response time for every HTTP request. */
 @Injectable()
 export class LoggingInterceptor implements NestInterceptor {
   private readonly logger = new Logger('HTTP');

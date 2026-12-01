@@ -7,6 +7,7 @@ import {
   TaskStatus,
   WorkspaceRole,
 } from '../generated/prisma/client';
+import { BCRYPT_ROUNDS } from '../common/constants';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -18,7 +19,7 @@ const prisma = new PrismaClient({
 });
 
 async function seed() {
-  const passwordHash = await bcrypt.hash('DemoPass123!', 12);
+  const passwordHash = await bcrypt.hash('DemoPass123!', BCRYPT_ROUNDS);
 
   const owner = await prisma.user.upsert({
     where: { email: 'demo@tasktracker.dev' },

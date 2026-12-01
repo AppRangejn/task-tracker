@@ -6,12 +6,9 @@ import helmet from 'helmet';
 import { ServerOptions } from 'socket.io';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
+import { API_PREFIX, SWAGGER_PATH } from './common/constants';
+import { RejectNullBytesPipe } from './common/pipes/reject-null-bytes.pipe';
 
-/**
- * Socket.IO adapter that takes CORS settings from validated config instead of
- * reading process.env inside the @WebSocketGateway decorator (which runs
- * before ConfigModule has loaded .env).
- */
 class ConfiguredIoAdapter extends IoAdapter {
   constructor(
     app: INestApplication,
@@ -35,8 +32,9 @@ export function configureApp(app: INestApplication): void {
 
   app.use(helmet());
   app.enableCors({ origin: corsOrigin, credentials: true });
-  app.setGlobalPrefix('api');
+  app.setGlobalPrefix(API_PREFIX);
   app.useGlobalPipes(
+    new RejectNullBytesPipe(),
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,
@@ -55,6 +53,6 @@ export function configureApp(app: INestApplication): void {
       .addBearerAuth()
       .build();
     const document = SwaggerModule.createDocument(app, swaggerConfig);
-    SwaggerModule.setup('api/docs', app, document);
+    SwaggerModule.setup(SWAGGER_PATH, app, document);
   }
 }

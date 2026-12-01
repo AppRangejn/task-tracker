@@ -8,7 +8,8 @@ import jwtConfig from './config/jwt.config';
 import redisConfig from './config/redis.config';
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
 import { RedisModule } from './infrastructure/redis/redis.module';
-import { HealthController } from './health.controller';
+import { THROTTLE } from './common/constants';
+import { HealthModule } from './modules/health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { WorkspacesModule } from './modules/workspaces/workspaces.module';
@@ -22,12 +23,7 @@ import { RealtimeModule } from './modules/realtime/realtime.module';
       isGlobal: true,
       load: [appConfig, databaseConfig, jwtConfig, redisConfig],
     }),
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60000,
-        limit: 60,
-      },
-    ]),
+    ThrottlerModule.forRoot([THROTTLE.global]),
     PrismaModule,
     RedisModule,
     UsersModule,
@@ -36,8 +32,8 @@ import { RealtimeModule } from './modules/realtime/realtime.module';
     ProjectsModule,
     TasksModule,
     RealtimeModule,
+    HealthModule,
   ],
-  controllers: [HealthController],
   providers: [
     {
       provide: APP_GUARD,
