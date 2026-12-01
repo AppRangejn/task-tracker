@@ -239,6 +239,15 @@ Seed без Docker: `cd backend && npm run build && npx prisma db seed`.
 
 ## Перевірки та тести
 
+**CI.** GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml))
+на кожен push і pull request у `main` паралельно запускає дві джоби:
+
+- **frontend:** lint → тести → збірка;
+- **backend:** з service-контейнерами PostgreSQL і Redis генерує Prisma Client,
+  застосовує міграції, далі lint → перевірка типів → unit → e2e → збірка.
+
+Ті самі команди локально:
+
 ```bash
 cd backend
 npx tsc --noEmit
@@ -318,7 +327,6 @@ Frontend-тести запускають справжні компоненти, 
 
 ### Інфраструктура та тести
 
-- **Немає CI** (GitHub Actions: lint, типи, unit та e2e із service-контейнерами).
 - Frontend-тести покривають лише дошку та форму задачі. Drag & drop з відкатом,
   синхронізація кешу, оновлення токена та Socket.IO автотестами в репозиторії не
   покриті.
