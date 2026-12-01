@@ -14,4 +14,7 @@ workspace, у якому ви не учасник (або якого немає)
 Клієнт надсилає \`${WS_EVENTS.joinProject} { projectId }\` і отримує \`${WS_EVENTS.joinedProject}\`.
 Події кімнати: \`${WS_EVENTS.taskCreated}\`, \`${WS_EVENTS.taskUpdated}\`, \`${WS_EVENTS.taskDeleted}\`,
 \`${WS_EVENTS.commentAdded}\`, \`${WS_EVENTS.commentUpdated}\`, \`${WS_EVENTS.commentDeleted}\`.
+Коли користувача видаляють із workspace, він виходить із нього або workspace видаляють, сервер одразу виводить його сокети
+з кімнат проєктів цього workspace і надсилає йому \`${WS_EVENTS.accessRevoked} { workspaceId, reason }\`,
+де \`reason\` — \`removed\`, \`left\` або \`deleted\`.
 `.trim();

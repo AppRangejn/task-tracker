@@ -3,7 +3,12 @@ import {
   ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { WorkspaceRole } from '../../generated/prisma/client';
+import {
+  WORKSPACE_ACCESS_REVOKED,
+  WorkspaceAccessRevokedEvent,
+} from './events/workspace-access-revoked.event';
 import { UsersService } from '../users/users.service';
 import { WorkspaceAccessService } from './workspace-access.service';
 import { WorkspaceMembersRepository } from './workspace-members.repository';
@@ -14,6 +19,7 @@ describe('WorkspaceMembersService permissions', () => {
   const roles: Record<string, WorkspaceRole> = {
     owner: OWNER,
     admin: ADMIN,
+    otherAdmin: ADMIN,
     member: MEMBER,
     peer: MEMBER,
   };
@@ -26,11 +32,13 @@ describe('WorkspaceMembersService permissions', () => {
     remove: jest.fn(),
   };
   const users = { findByEmail: jest.fn() };
+  const events = { emit: jest.fn() };
   const typedRepository = repository as unknown as WorkspaceMembersRepository;
   const service = new WorkspaceMembersService(
     typedRepository,
     new WorkspaceAccessService(typedRepository),
     users as unknown as UsersService,
+    events as unknown as EventEmitter2,
   );
 
   beforeEach(() => jest.clearAllMocks());
@@ -81,4 +89,35 @@ describe('WorkspaceMembersService permissions', () => {
 
     expect(repository.remove).toHaveBeenCalledWith('ws', 'member');
   });
+
+  it('forbids an admin to remove another admin', async () => {
+    await expect(service.remove('ws', 'admin', 'otherAdmin')).rejects.toThrow(
+      new ForbiddenException('Admins can only remove members'),
+    );
+    expect(repository.remove).not.toHaveBeenCalled();
+    expect(events.emit).not.toHaveBeenCalled();
+  });
+
+  it('lets an admin remove a member and the owner remove an admin', async () => {
+    await service.remove('ws', 'admin', 'member');
+    await service.remove('ws', 'owner', 'admin');
+
+    expect(repository.remove).toHaveBeenNthCalledWith(1, 'ws', 'member');
+    expect(repository.remove).toHaveBeenNthCalledWith(2, 'ws', 'admin');
+  });
+
+  it.each([
+    ['owner', 'member', 'removed'],
+    ['member', 'member', 'left'],
+  ] as const)(
+    'publishes access revocation when %s removes %s (%s)',
+    async (actor, target, reason) => {
+      await service.remove('ws', actor, target);
+
+      expect(events.emit).toHaveBeenCalledWith(
+        WORKSPACE_ACCESS_REVOKED,
+        new WorkspaceAccessRevokedEvent('ws', [target], reason),
+      );
+    },
+  );
 });

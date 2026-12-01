@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { MANAGER_ROLES, OWNER_ROLES } from '../../common/constants';
 import { MessageResponseDto } from '../../common/dto/message-response.dto';
 import { WorkspaceRole } from '../../generated/prisma/client';
@@ -13,6 +14,10 @@ import { UsersService } from '../users/users.service';
 import { InviteMemberDto } from './dto/invite-member.dto';
 import { UpdateMemberRoleDto } from './dto/update-member-role.dto';
 import { WorkspaceMemberResponseDto } from './dto/workspace-member-response.dto';
+import {
+  WORKSPACE_ACCESS_REVOKED,
+  WorkspaceAccessRevokedEvent,
+} from './events/workspace-access-revoked.event';
 import { WorkspaceAccessService } from './workspace-access.service';
 import { WorkspaceMembersRepository } from './workspace-members.repository';
 
@@ -24,6 +29,7 @@ export class WorkspaceMembersService {
     private readonly membersRepository: WorkspaceMembersRepository,
     private readonly access: WorkspaceAccessService,
     private readonly usersService: UsersService,
+    private readonly events: EventEmitter2,
   ) {}
 
   async invite(workspaceId: string, actorId: string, dto: InviteMemberDto) {
@@ -90,17 +96,37 @@ export class WorkspaceMembersService {
       throw new BadRequestException('Workspace owner cannot be removed');
     }
     const isSelfLeave = actorId === targetUserId;
-    if (!isSelfLeave && !MANAGER_ROLES.includes(actor.role)) {
-      throw new ForbiddenException(
-        'Only workspace owner or admin can remove other members',
-      );
+    if (!isSelfLeave) {
+      this.assertCanRemove(actor.role, target.role);
     }
 
     await this.membersRepository.remove(workspaceId, targetUserId);
     this.logger.log(
       `Member removed: user ${targetUserId} from workspace ${workspaceId} by ${actorId}`,
     );
+    this.events.emit(
+      WORKSPACE_ACCESS_REVOKED,
+      new WorkspaceAccessRevokedEvent(
+        workspaceId,
+        [targetUserId],
+        isSelfLeave ? 'left' : 'removed',
+      ),
+    );
     return MessageResponseDto.of('Member removed successfully');
+  }
+
+  private assertCanRemove(actorRole: WorkspaceRole, targetRole: WorkspaceRole) {
+    if (!MANAGER_ROLES.includes(actorRole)) {
+      throw new ForbiddenException(
+        'Only workspace owner or admin can remove other members',
+      );
+    }
+    if (
+      actorRole === WorkspaceRole.ADMIN &&
+      targetRole !== WorkspaceRole.MEMBER
+    ) {
+      throw new ForbiddenException('Admins can only remove members');
+    }
   }
 
   private async findTarget(workspaceId: string, userId: string) {

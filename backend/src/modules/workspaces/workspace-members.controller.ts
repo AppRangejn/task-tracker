@@ -68,7 +68,11 @@ export class WorkspaceMembersController {
   }
 
   @Delete(':userId')
-  @ApiOperation({ summary: 'Видалити учасника або вийти з воркспейсу' })
+  @ApiOperation({
+    summary: 'Видалити учасника або вийти з воркспейсу',
+    description:
+      'OWNER видаляє будь-кого, крім себе; ADMIN — лише MEMBER; будь-хто, крім OWNER, може вийти сам. Видалений користувач одразу втрачає realtime-підписки.',
+  })
   @ApiUuidParams('id', 'userId')
   @ApiOkResponse({ type: MessageResponseDto })
   remove(

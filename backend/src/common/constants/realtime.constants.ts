@@ -11,6 +11,7 @@ export const WS_EVENTS = {
   commentAdded: 'task.comment_added',
   commentUpdated: 'task.comment_updated',
   commentDeleted: 'task.comment_deleted',
+  accessRevoked: 'workspace.access_revoked',
 } as const;
 
 export const WS_ERRORS = {
@@ -20,3 +21,4 @@ export const WS_ERRORS = {
 } as const;
 
 export const projectRoom = (projectId: string) => `project:${projectId}`;
+export const userRoom = (userId: string) => `user:${userId}`;

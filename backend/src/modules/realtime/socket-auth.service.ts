@@ -6,7 +6,11 @@ import { JWT_ALGORITHM, WS_ERRORS } from '../../common/constants';
 import { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
 
 export interface AuthenticatedSocket extends Socket {
-  data: { user?: JwtPayload };
+  data: {
+    user?: JwtPayload;
+    /** projectId → workspaceId of the project rooms joined. */
+    projects?: Record<string, string>;
+  };
 }
 
 @Injectable()

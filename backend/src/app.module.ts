@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import appConfig from './config/app.config';
@@ -23,6 +24,7 @@ import { RealtimeModule } from './modules/realtime/realtime.module';
       isGlobal: true,
       load: [appConfig, databaseConfig, jwtConfig, redisConfig],
     }),
+    EventEmitterModule.forRoot(),
     ThrottlerModule.forRoot([THROTTLE.global]),
     PrismaModule,
     RedisModule,

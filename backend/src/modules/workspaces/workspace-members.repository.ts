@@ -13,6 +13,14 @@ export class WorkspaceMembersRepository {
     });
   }
 
+  async findUserIds(workspaceId: string): Promise<string[]> {
+    const members = await this.prisma.workspaceMember.findMany({
+      where: { workspaceId },
+      select: { userId: true },
+    });
+    return members.map(({ userId }) => userId);
+  }
+
   async add(workspaceId: string, userId: string, role: WorkspaceRole) {
     return this.prisma.workspaceMember.create({
       data: { workspaceId, userId, role },

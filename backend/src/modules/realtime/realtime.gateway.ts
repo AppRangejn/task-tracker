@@ -20,10 +20,12 @@ import { Namespace } from 'socket.io';
 import {
   projectRoom,
   REALTIME_NAMESPACE,
+  userRoom,
   WS_ERRORS,
   WS_EVENTS,
 } from '../../common/constants';
 import { ProjectsService } from '../projects/projects.service';
+import type { AccessRevokedReason } from '../workspaces/events/workspace-access-revoked.event';
 import { JoinProjectDto } from './dto/join-project.dto';
 import { SocketAuthService } from './socket-auth.service';
 import type { AuthenticatedSocket } from './socket-auth.service';
@@ -51,7 +53,9 @@ export class RealtimeGateway
     namespace.use(this.socketAuth.middleware);
   }
 
-  handleConnection(client: AuthenticatedSocket) {
+  async handleConnection(client: AuthenticatedSocket) {
+    const userId = client.data.user?.sub;
+    if (userId) await client.join(userRoom(userId));
     this.logger.log(
       `Client connected: ${client.id} (user: ${client.data.user?.sub})`,
     );
@@ -71,8 +75,12 @@ export class RealtimeGateway
       throw new WsException(WS_ERRORS.unauthorized);
     }
 
+    let workspaceId: string;
     try {
-      await this.projectsService.findByIdAndAssertMember(projectId, userId);
+      ({ workspaceId } = await this.projectsService.findByIdAndAssertMember(
+        projectId,
+        userId,
+      ));
     } catch (error) {
       if (
         error instanceof ForbiddenException ||
@@ -85,6 +93,10 @@ export class RealtimeGateway
     }
 
     await client.join(projectRoom(projectId));
+    client.data.projects = {
+      ...client.data.projects,
+      [projectId]: workspaceId,
+    };
     return { event: WS_EVENTS.joinedProject, data: { projectId } };
   }
 
@@ -95,10 +107,41 @@ export class RealtimeGateway
   ) {
     if (payload?.projectId && isUUID(payload.projectId)) {
       await client.leave(projectRoom(payload.projectId));
+      delete client.data.projects?.[payload.projectId];
     }
     return {
       event: WS_EVENTS.leftProject,
       data: { projectId: payload?.projectId },
     };
+  }
+
+  /**
+   * Removes the users' sockets from the project rooms of the workspace and
+   * tells their clients that access is gone.
+   */
+  async revokeWorkspaceAccess(
+    workspaceId: string,
+    userIds: string[],
+    reason: AccessRevokedReason,
+  ) {
+    for (const userId of userIds) {
+      const sockets = await this.server.in(userRoom(userId)).fetchSockets();
+      for (const socket of sockets) {
+        const projects = (socket.data as AuthenticatedSocket['data']).projects;
+        for (const [projectId, projectWorkspace] of Object.entries(
+          projects ?? {},
+        )) {
+          if (projectWorkspace !== workspaceId) continue;
+          socket.leave(projectRoom(projectId));
+          delete projects?.[projectId];
+        }
+      }
+      this.server
+        .to(userRoom(userId))
+        .emit(WS_EVENTS.accessRevoked, { workspaceId, reason });
+    }
+    this.logger.log(
+      `Realtime access revoked: workspace ${workspaceId}, users ${userIds.join(', ')} (${reason})`,
+    );
   }
 }

@@ -1,3 +1,4 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { MANAGER_ROLES, OWNER_ROLES } from '../../common/constants';
 import { MessageResponseDto } from '../../common/dto/message-response.dto';
@@ -9,7 +10,12 @@ import {
   WorkspaceResponseDto,
   WorkspaceWithMembersDto,
 } from './dto/workspace-response.dto';
+import {
+  WORKSPACE_ACCESS_REVOKED,
+  WorkspaceAccessRevokedEvent,
+} from './events/workspace-access-revoked.event';
 import { WorkspaceAccessService } from './workspace-access.service';
+import { WorkspaceMembersRepository } from './workspace-members.repository';
 import { WorkspacesRepository } from './workspaces.repository';
 
 @Injectable()
@@ -19,6 +25,8 @@ export class WorkspacesService {
   constructor(
     private readonly workspacesRepository: WorkspacesRepository,
     private readonly access: WorkspaceAccessService,
+    private readonly membersRepository: WorkspaceMembersRepository,
+    private readonly events: EventEmitter2,
   ) {}
 
   async create(userId: string, dto: CreateWorkspaceDto) {
@@ -61,8 +69,13 @@ export class WorkspacesService {
 
   async remove(workspaceId: string, userId: string) {
     await this.access.assertRole(workspaceId, userId, OWNER_ROLES);
+    const memberIds = await this.membersRepository.findUserIds(workspaceId);
     await this.workspacesRepository.delete(workspaceId);
     this.logger.log(`Workspace deleted: ${workspaceId} by user ${userId}`);
+    this.events.emit(
+      WORKSPACE_ACCESS_REVOKED,
+      new WorkspaceAccessRevokedEvent(workspaceId, memberIds, 'deleted'),
+    );
     return MessageResponseDto.of('Workspace deleted successfully');
   }
 }
