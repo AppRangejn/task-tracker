@@ -7,6 +7,7 @@ import { ServerOptions } from 'socket.io';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { API_PREFIX, SWAGGER_PATH } from './common/constants';
+import { SWAGGER_DESCRIPTION } from './swagger-description';
 import { RejectNullBytesPipe } from './common/pipes/reject-null-bytes.pipe';
 
 class ConfiguredIoAdapter extends IoAdapter {
@@ -48,11 +49,20 @@ export function configureApp(app: INestApplication): void {
   if (configService.getOrThrow<boolean>('app.swaggerEnabled')) {
     const swaggerConfig = new DocumentBuilder()
       .setTitle('Task Tracker API')
-      .setDescription('API документація для Task Tracker')
+      .setDescription(SWAGGER_DESCRIPTION)
       .setVersion('1.0')
       .addBearerAuth()
+      .addTag('Auth', 'Реєстрація, вхід, оновлення токенів, вихід')
+      .addTag('Workspaces', 'Робочі простори')
+      .addTag('Workspace members', 'Запрошення за email, ролі, видалення')
+      .addTag('Projects', 'Проєкти в межах workspace')
+      .addTag('Tasks', 'Задачі: фільтри, пагінація, історія змін')
+      .addTag('Comments', 'Коментарі до задач')
+      .addTag('Health', 'Стан PostgreSQL і Redis')
       .build();
     const document = SwaggerModule.createDocument(app, swaggerConfig);
-    SwaggerModule.setup(SWAGGER_PATH, app, document);
+    SwaggerModule.setup(SWAGGER_PATH, app, document, {
+      swaggerOptions: { persistAuthorization: true },
+    });
   }
 }
