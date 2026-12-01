@@ -41,7 +41,14 @@ const axiosBaseQuery: BaseQueryFn<
 export const baseApi = createApi({
   reducerPath: 'api',
   baseQuery: axiosBaseQuery,
-  tagTypes: ['Workspaces', 'WorkspaceMembers', 'Projects'],
+  tagTypes: [
+    'Workspaces',
+    'WorkspaceMembers',
+    'Projects',
+    'TaskColumn',
+    'Task',
+    'Comments',
+  ],
   refetchOnFocus: true,
   refetchOnReconnect: true,
   endpoints: () => ({}),

@@ -20,8 +20,7 @@ export const authApi = baseApi.injectEndpoints({
         try {
           const { data } = await queryFulfilled;
           dispatch(setCredentials(data));
-        } catch {
-        }
+        } catch {}
       },
     }),
     register: builder.mutation<AuthResponse, RegisterRequest>({
@@ -34,9 +33,7 @@ export const authApi = baseApi.injectEndpoints({
         try {
           const { data } = await queryFulfilled;
           dispatch(setCredentials(data));
-        } catch {
-  
-        }
+        } catch {}
       },
     }),
     logoutUser: builder.mutation<null, void>({
@@ -48,7 +45,6 @@ export const authApi = baseApi.injectEndpoints({
               await httpClient.post('/auth/logout', { refreshToken });
             }
           } catch {
-
           } finally {
             dispatch(logout());
           }

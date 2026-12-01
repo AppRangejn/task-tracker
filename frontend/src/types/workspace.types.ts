@@ -9,7 +9,6 @@ interface WorkspaceBase {
   updatedAt: string;
 }
 
-
 export interface Workspace extends WorkspaceBase {
   myRole: WorkspaceRole;
   _count: { members: number; projects: number };
@@ -22,7 +21,6 @@ export interface WorkspaceMember {
   joinedAt: string;
   user: { id: string; name: string; email: string };
 }
-
 
 export interface CreatedWorkspace extends WorkspaceBase {
   members: WorkspaceMember[];

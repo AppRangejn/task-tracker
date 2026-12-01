@@ -38,8 +38,7 @@ export const workspacesApi = baseApi.injectEndpoints({
               },
             ),
           );
-        } catch {
-        }
+        } catch {}
       },
       invalidatesTags: (_result, error) => (error ? [] : [WORKSPACE_LIST]),
     }),
@@ -53,8 +52,7 @@ export const workspacesApi = baseApi.injectEndpoints({
         try {
           await queryFulfilled;
           dispatch(removeFromWorkspaceList(workspaceId));
-        } catch {
-        }
+        } catch {}
       },
       invalidatesTags: (_result, error) => (error ? [] : [WORKSPACE_LIST]),
     }),
@@ -110,8 +108,7 @@ export const workspacesApi = baseApi.injectEndpoints({
         try {
           await queryFulfilled;
           if (isSelf) dispatch(removeFromWorkspaceList(workspaceId));
-        } catch {
-        }
+        } catch {}
       },
       invalidatesTags: (_result, error, { workspaceId, isSelf }) =>
         isSelf && !error
