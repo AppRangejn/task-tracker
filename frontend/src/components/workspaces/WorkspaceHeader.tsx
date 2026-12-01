@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
+import EditIcon from '@mui/icons-material/EditOutlined';
 import { Box, Button, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import { useDeleteWorkspaceMutation } from '../../api/workspacesApi';
 import type { Workspace } from '../../types/workspace.types';
 import { canManage, isOwner } from '../../utils/permissions';
 import { ConfirmDialog } from '../common/ConfirmDialog';
-import { CreateProjectDialog } from './CreateProjectDialog';
+import { ProjectFormDialog } from './ProjectFormDialog';
+import { WorkspaceFormDialog } from './WorkspaceFormDialog';
 import { RoleChip } from './RoleChip';
 import { ROUTES } from '../../constants';
 import { useConfirmation } from '../../hooks/useConfirmation';
@@ -15,6 +17,7 @@ import { useConfirmation } from '../../hooks/useConfirmation';
 export function WorkspaceHeader({ workspace }: { workspace: Workspace }) {
   const navigate = useNavigate();
   const [createOpen, setCreateOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
   const [deleteWorkspace, deleteState] = useDeleteWorkspaceMutation();
   const deletion = useConfirmation<string>({
     action: deleteWorkspace,
@@ -47,6 +50,15 @@ export function WorkspaceHeader({ workspace }: { workspace: Workspace }) {
 
       {canManage(workspace.myRole) && (
         <Button
+          variant="outlined"
+          startIcon={<EditIcon />}
+          onClick={() => setRenameOpen(true)}
+        >
+          Перейменувати
+        </Button>
+      )}
+      {canManage(workspace.myRole) && (
+        <Button
           variant="contained"
           startIcon={<AddIcon />}
           onClick={() => setCreateOpen(true)}
@@ -65,10 +77,15 @@ export function WorkspaceHeader({ workspace }: { workspace: Workspace }) {
         </Button>
       )}
 
-      <CreateProjectDialog
+      <ProjectFormDialog
         open={createOpen}
         workspaceId={workspace.id}
         onClose={() => setCreateOpen(false)}
+      />
+      <WorkspaceFormDialog
+        open={renameOpen}
+        workspace={workspace}
+        onClose={() => setRenameOpen(false)}
       />
       <ConfirmDialog
         open={deletion.isOpen}

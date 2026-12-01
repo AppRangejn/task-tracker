@@ -1,5 +1,8 @@
 import type { ChipProps } from '@mui/material';
-import type { RealtimeStatus } from '../types/realtime.types';
+import type {
+  AccessRevokedReason,
+  RealtimeStatus,
+} from '../types/realtime.types';
 
 export const REALTIME_NAMESPACE = '/realtime';
 export const REALTIME_BATCH_MS = 1_000;
@@ -8,6 +11,7 @@ export const SOCKET_UNAUTHORIZED_MESSAGE = 'Unauthorized';
 
 export const SOCKET_EVENTS = {
   joinProject: 'joinProject',
+  leaveProject: 'leaveProject',
   joinedProject: 'joinedProject',
   exception: 'exception',
   taskCreated: 'task.created',
@@ -16,7 +20,14 @@ export const SOCKET_EVENTS = {
   commentAdded: 'task.comment_added',
   commentUpdated: 'task.comment_updated',
   commentDeleted: 'task.comment_deleted',
+  accessRevoked: 'workspace.access_revoked',
 } as const;
+
+export const ACCESS_REVOKED_MESSAGES: Record<AccessRevokedReason, string> = {
+  removed: 'Вас видалили з цього workspace, доступ до нього закрито.',
+  left: 'Ви вийшли з цього workspace.',
+  deleted: 'Цей workspace видалено.',
+};
 
 export const REALTIME_STATUS_VIEW: Record<
   RealtimeStatus,

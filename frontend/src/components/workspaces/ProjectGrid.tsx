@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Box, Skeleton } from '@mui/material';
 import {
   useDeleteProjectMutation,
@@ -11,6 +12,7 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { EmptyState } from '../common/EmptyState';
 import { QueryError } from '../common/QueryError';
 import { ProjectCard } from './ProjectCard';
+import { ProjectFormDialog } from './ProjectFormDialog';
 
 const gridSx = {
   display: 'grid',
@@ -24,6 +26,7 @@ export function ProjectGrid({ workspace }: { workspace: Workspace }) {
     error,
     refetch,
   } = useGetProjectsQuery(workspace.id);
+  const [editing, setEditing] = useState<Project | null>(null);
   const [deleteProject, deleteState] = useDeleteProjectMutation();
   const deletion = useConfirmation<Project>({
     action: ({ id }) =>
@@ -68,6 +71,11 @@ export function ProjectGrid({ workspace }: { workspace: Workspace }) {
             <ProjectCard
               key={project.id}
               project={project}
+              onEdit={
+                canManage(workspace.myRole)
+                  ? () => setEditing(project)
+                  : undefined
+              }
               onDelete={
                 isOwner(workspace.myRole)
                   ? () => deletion.request(project)
@@ -78,6 +86,14 @@ export function ProjectGrid({ workspace }: { workspace: Workspace }) {
         </Box>
       )}
 
+      {editing && (
+        <ProjectFormDialog
+          open
+          workspaceId={workspace.id}
+          project={editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
       <ConfirmDialog
         open={deletion.isOpen}
         title="Видалити проєкт?"

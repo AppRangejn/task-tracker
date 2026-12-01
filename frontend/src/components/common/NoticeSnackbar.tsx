@@ -1,12 +1,17 @@
-import { Alert, Snackbar } from '@mui/material';
+import { Alert, Snackbar, type AlertColor } from '@mui/material';
 import { SNACKBAR_DURATION_MS } from '../../constants';
 
 interface Props {
   message: string | null;
+  severity?: AlertColor;
   onClose: () => void;
 }
 
-export function ErrorSnackbar({ message, onClose }: Props) {
+export function NoticeSnackbar({
+  message,
+  severity = 'error',
+  onClose,
+}: Props) {
   return (
     <Snackbar
       open={message !== null}
@@ -14,7 +19,7 @@ export function ErrorSnackbar({ message, onClose }: Props) {
       onClose={onClose}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
     >
-      <Alert severity="error" variant="filled" onClose={onClose}>
+      <Alert severity={severity} variant="filled" onClose={onClose}>
         {message}
       </Alert>
     </Snackbar>

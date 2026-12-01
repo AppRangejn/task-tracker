@@ -1,4 +1,5 @@
-import { Box, Chip, Typography } from '@mui/material';
+import EditIcon from '@mui/icons-material/EditOutlined';
+import { Box, Chip, IconButton, Tooltip, Typography } from '@mui/material';
 import { REALTIME_STATUS_VIEW } from '../../constants';
 import type { RealtimeStatus } from '../../types/realtime.types';
 import type { Project } from '../../types/workspace.types';
@@ -6,9 +7,10 @@ import type { Project } from '../../types/workspace.types';
 interface Props {
   project: Project;
   realtime: RealtimeStatus;
+  onEdit?: () => void;
 }
 
-export function ProjectHeader({ project, realtime }: Props) {
+export function ProjectHeader({ project, realtime, onEdit }: Props) {
   return (
     <Box sx={{ overflowWrap: 'anywhere', mb: 2 }}>
       <Box
@@ -28,6 +30,13 @@ export function ProjectHeader({ project, realtime }: Props) {
           role="status"
           {...REALTIME_STATUS_VIEW[realtime]}
         />
+        {onEdit && (
+          <Tooltip title="Редагувати проєкт">
+            <IconButton aria-label="Редагувати проєкт" onClick={onEdit}>
+              <EditIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
       </Box>
       {project.description && (
         <Typography color="text.secondary">{project.description}</Typography>

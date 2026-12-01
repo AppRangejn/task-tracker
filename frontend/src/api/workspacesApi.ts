@@ -48,6 +48,21 @@ export const workspacesApi = baseApi.injectEndpoints({
       invalidatesTags: (_result, error) => (error ? [] : [WORKSPACE_LIST]),
     }),
 
+    updateWorkspace: builder.mutation<
+      Pick<Workspace, 'id' | 'name'>,
+      { workspaceId: string; name: string }
+    >({
+      query: ({ workspaceId, name }) => ({
+        url: API_ENDPOINTS.workspace(workspaceId),
+        method: 'PATCH',
+        data: { name },
+      }),
+      invalidatesTags: (_result, _error, { workspaceId }) => [
+        WORKSPACE_LIST,
+        membersTag(workspaceId),
+      ],
+    }),
+
     deleteWorkspace: builder.mutation<{ message: string }, string>({
       query: (workspaceId) => ({
         url: API_ENDPOINTS.workspace(workspaceId),
@@ -145,6 +160,24 @@ export const workspacesApi = baseApi.injectEndpoints({
       ],
     }),
 
+    updateProject: builder.mutation<
+      Project,
+      {
+        workspaceId: string;
+        projectId: string;
+        body: { name?: string; description?: string | null };
+      }
+    >({
+      query: ({ projectId, body }) => ({
+        url: API_ENDPOINTS.project(projectId),
+        method: 'PATCH',
+        data: body,
+      }),
+      invalidatesTags: (_result, _error, { workspaceId }) => [
+        projectsTag(workspaceId),
+      ],
+    }),
+
     deleteProject: builder.mutation<
       { message: string },
       { workspaceId: string; projectId: string }
@@ -172,6 +205,7 @@ function removeFromWorkspaceList(workspaceId: string) {
 export const {
   useGetWorkspacesQuery,
   useCreateWorkspaceMutation,
+  useUpdateWorkspaceMutation,
   useDeleteWorkspaceMutation,
   useGetWorkspaceMembersQuery,
   useAddWorkspaceMemberMutation,
@@ -179,5 +213,6 @@ export const {
   useRemoveWorkspaceMemberMutation,
   useGetProjectsQuery,
   useCreateProjectMutation,
+  useUpdateProjectMutation,
   useDeleteProjectMutation,
 } = workspacesApi;

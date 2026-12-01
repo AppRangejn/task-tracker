@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
-import { io, type Socket } from 'socket.io-client';
 import { baseApi } from '../api/baseApi';
-import { refreshAccessToken } from '../api/httpClient';
 import {
   dropTask,
   selectHasDetailsVersion,
@@ -9,43 +7,25 @@ import {
   upsertTask,
 } from '../api/taskSync';
 import { allColumnTags, commentsTag, taskTag } from '../api/taskTags';
-import { env } from '../config/env';
-import {
-  REALTIME_BATCH_MS,
-  REALTIME_NAMESPACE,
-  REALTIME_RETRY_MS,
-  SOCKET_EVENTS,
-  SOCKET_UNAUTHORIZED_MESSAGE,
-} from '../constants';
-import type {
-  ClientEvents,
-  RealtimeStatus,
-  ServerEvents,
-} from '../types/realtime.types';
+import { REALTIME_BATCH_MS, SOCKET_EVENTS } from '../constants';
+import type { RealtimeStatus } from '../types/realtime.types';
 import type { Task } from '../types/task.types';
-import { useAppDispatch, useAppStore } from './hooks';
+import { useAppDispatch } from './hooks';
+import { useRealtimeSocket } from './useRealtimeSocket';
 
+/** Joins the project room on the session socket and syncs the cache. */
 export function useProjectSocket(
   projectId: string,
   workspaceId: string,
 ): RealtimeStatus {
   const dispatch = useAppDispatch();
-  const store = useAppStore();
+  const socket = useRealtimeSocket();
   const [status, setStatus] = useState<RealtimeStatus>('connecting');
 
   useEffect(() => {
-    let disposed = false;
-    let refreshTried = false;
-    let retryTimer: number | undefined;
+    if (!socket) return;
     let batchTimer: number | undefined;
     let staleTags: Parameters<typeof baseApi.util.invalidateTags>[0] = [];
-
-    const socket: Socket<ServerEvents, ClientEvents> = io(
-      `${env.wsUrl}${REALTIME_NAMESPACE}`,
-      {
-        auth: (send) => send({ token: store.getState().auth.accessToken }),
-      },
-    );
 
     const invalidate = (...tags: typeof staleTags) => {
       staleTags = [...staleTags, ...tags];
@@ -57,35 +37,9 @@ export function useProjectSocket(
     };
     const projectsTag = { type: 'Projects', id: workspaceId } as const;
 
-    const onSaved = (task: Task, isNew: boolean) => {
-      dispatch(upsertTask(task, isNew));
-      if (isNew) invalidate(projectsTag);
-      else if (!dispatch(selectHasDetailsVersion(task))) {
-        invalidate(taskTag(task.id));
-      }
-    };
-
-    const reauthenticate = async () => {
-      try {
-        await refreshAccessToken();
-        if (!disposed) socket.connect();
-      } catch {
-        if (!disposed) {
-          refreshTried = false;
-          retryTimer = window.setTimeout(
-            () => socket.connect(),
-            REALTIME_RETRY_MS,
-          );
-        }
-      }
-    };
-
-    socket.on('connect', () => {
-      refreshTried = false;
-      socket.emit(SOCKET_EVENTS.joinProject, { projectId });
-    });
-
-    socket.on(SOCKET_EVENTS.joinedProject, () => {
+    const join = () => socket.emit(SOCKET_EVENTS.joinProject, { projectId });
+    const onJoined = (data: { projectId: string }) => {
+      if (data.projectId !== projectId) return;
       setStatus('online');
       dispatch(
         baseApi.util.invalidateTags([
@@ -94,49 +48,65 @@ export function useProjectSocket(
           'Comments',
         ]),
       );
-    });
-
-    socket.on(SOCKET_EVENTS.exception, () => {
+    };
+    const onOffline = () => setStatus('offline');
+    const onDenied = () => {
       setStatus('denied');
       dispatch(baseApi.util.invalidateTags(['Workspaces']));
-    });
-
-    socket.on('connect_error', (error) => {
-      setStatus('offline');
-      if (error.message === SOCKET_UNAUTHORIZED_MESSAGE && !refreshTried) {
-        refreshTried = true;
-        void reauthenticate();
+    };
+    const onSaved = (task: Task, isNew: boolean) => {
+      if (task.projectId !== projectId) return;
+      dispatch(upsertTask(task, isNew));
+      if (isNew) invalidate(projectsTag);
+      else if (!dispatch(selectHasDetailsVersion(task))) {
+        invalidate(taskTag(task.id));
       }
-    });
-
-    socket.on('disconnect', () => {
-      setStatus('offline');
-    });
-
-    socket.on(SOCKET_EVENTS.taskCreated, (task) => onSaved(task, true));
-    socket.on(SOCKET_EVENTS.taskUpdated, (task) => onSaved(task, false));
-    socket.on(SOCKET_EVENTS.taskDeleted, ({ id }) => {
-      dispatch(dropTask(projectId, id));
-      invalidate(taskTag(id), projectsTag);
-    });
+    };
+    const onCreated = (task: Task) => onSaved(task, true);
+    const onUpdated = (task: Task) => onSaved(task, false);
+    const onDeleted = (data: { id: string; projectId: string }) => {
+      if (data.projectId !== projectId) return;
+      dispatch(dropTask(projectId, data.id));
+      invalidate(taskTag(data.id), projectsTag);
+    };
     const onComment = ({ taskId }: { taskId: string }) => {
       invalidate(
         commentsTag(taskId),
         ...dispatch(selectTaskColumnTags(projectId, taskId)),
       );
     };
+
+    socket.on('connect', join);
+    socket.on('disconnect', onOffline);
+    socket.on('connect_error', onOffline);
+    socket.on(SOCKET_EVENTS.joinedProject, onJoined);
+    socket.on(SOCKET_EVENTS.exception, onDenied);
+    socket.on(SOCKET_EVENTS.taskCreated, onCreated);
+    socket.on(SOCKET_EVENTS.taskUpdated, onUpdated);
+    socket.on(SOCKET_EVENTS.taskDeleted, onDeleted);
     socket.on(SOCKET_EVENTS.commentAdded, onComment);
     socket.on(SOCKET_EVENTS.commentUpdated, onComment);
     socket.on(SOCKET_EVENTS.commentDeleted, onComment);
+    if (socket.connected) join();
 
     return () => {
-      disposed = true;
-      window.clearTimeout(retryTimer);
       window.clearTimeout(batchTimer);
-      socket.removeAllListeners();
-      socket.disconnect();
+      socket.off('connect', join);
+      socket.off('disconnect', onOffline);
+      socket.off('connect_error', onOffline);
+      socket.off(SOCKET_EVENTS.joinedProject, onJoined);
+      socket.off(SOCKET_EVENTS.exception, onDenied);
+      socket.off(SOCKET_EVENTS.taskCreated, onCreated);
+      socket.off(SOCKET_EVENTS.taskUpdated, onUpdated);
+      socket.off(SOCKET_EVENTS.taskDeleted, onDeleted);
+      socket.off(SOCKET_EVENTS.commentAdded, onComment);
+      socket.off(SOCKET_EVENTS.commentUpdated, onComment);
+      socket.off(SOCKET_EVENTS.commentDeleted, onComment);
+      if (socket.connected) {
+        socket.emit(SOCKET_EVENTS.leaveProject, { projectId });
+      }
     };
-  }, [projectId, workspaceId, dispatch, store]);
+  }, [socket, projectId, workspaceId, dispatch]);
 
   return status;
 }

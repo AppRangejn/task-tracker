@@ -4,7 +4,7 @@ import { Alert, Box, Button, Skeleton } from '@mui/material';
 import { Link, Navigate } from 'react-router-dom';
 import { EmptyState } from '../components/common/EmptyState';
 import { QueryError } from '../components/common/QueryError';
-import { CreateWorkspaceDialog } from '../components/workspaces/CreateWorkspaceDialog';
+import { WorkspaceFormDialog } from '../components/workspaces/WorkspaceFormDialog';
 import { ProjectGrid } from '../components/workspaces/ProjectGrid';
 import { WorkspaceHeader } from '../components/workspaces/WorkspaceHeader';
 import { useActiveWorkspace } from '../hooks/useActiveWorkspace';
@@ -60,7 +60,7 @@ export function WorkspacesPage() {
             </Button>
           }
         />
-        <CreateWorkspaceDialog
+        <WorkspaceFormDialog
           open={createOpen}
           onClose={() => setCreateOpen(false)}
         />

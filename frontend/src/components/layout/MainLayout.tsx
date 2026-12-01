@@ -5,12 +5,23 @@ import { SIDEBAR_WIDTH } from '../../constants';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { useActiveWorkspace } from '../../hooks/useActiveWorkspace';
-import { CreateWorkspaceDialog } from '../workspaces/CreateWorkspaceDialog';
+import { useWorkspaceAccessWatcher } from '../../hooks/useWorkspaceAccessWatcher';
+import { RealtimeProvider } from '../../realtime/RealtimeProvider';
+import { NoticeSnackbar } from '../common/NoticeSnackbar';
+import { WorkspaceFormDialog } from '../workspaces/WorkspaceFormDialog';
 import { WorkspaceMembersDrawer } from '../workspaces/WorkspaceMembersDrawer';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 
 export function MainLayout() {
+  return (
+    <RealtimeProvider>
+      <LayoutShell />
+    </RealtimeProvider>
+  );
+}
+
+function LayoutShell() {
   const { workspace } = useActiveWorkspace();
   const { pathname } = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -18,6 +29,7 @@ export function MainLayout() {
   const [membersFor, setMembersFor] = useState<string | null>(null);
 
   const mobileFocus = useModalFocus(mobileOpen);
+  const access = useWorkspaceAccessWatcher();
   const closeMobile = () => setMobileOpen(false);
 
   const sidebar = (
@@ -96,9 +108,15 @@ export function MainLayout() {
         </Box>
       </Box>
 
-      <CreateWorkspaceDialog
+      <WorkspaceFormDialog
         open={createOpen}
         onClose={() => setCreateOpen(false)}
+      />
+
+      <NoticeSnackbar
+        message={access.notice}
+        severity="warning"
+        onClose={access.clearNotice}
       />
 
       {workspace && (

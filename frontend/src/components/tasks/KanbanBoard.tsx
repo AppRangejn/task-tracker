@@ -9,7 +9,7 @@ import { Box, Card } from '@mui/material';
 import { SINGLE_COLUMN_MAX_WIDTH } from '../../constants';
 import { useTaskDragAndDrop } from '../../hooks/useTaskDragAndDrop';
 import type { TaskFilters, TaskStatus } from '../../types/task.types';
-import { ErrorSnackbar } from '../common/ErrorSnackbar';
+import { NoticeSnackbar } from '../common/NoticeSnackbar';
 import { KanbanColumn } from './KanbanColumn';
 import { TaskCardView } from './TaskCardView';
 
@@ -74,7 +74,7 @@ export function KanbanBoard({
         )}
       </DragOverlay>
 
-      <ErrorSnackbar message={drag.moveError} onClose={drag.clearMoveError} />
+      <NoticeSnackbar message={drag.moveError} onClose={drag.clearMoveError} />
     </DndContext>
   );
 }

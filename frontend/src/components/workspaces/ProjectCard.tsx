@@ -1,5 +1,7 @@
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
+import EditIcon from '@mui/icons-material/EditOutlined';
 import {
+  Box,
   Card,
   CardActionArea,
   CardContent,
@@ -13,10 +15,11 @@ import type { Project } from '../../types/workspace.types';
 
 interface Props {
   project: Project;
+  onEdit?: () => void;
   onDelete?: () => void;
 }
 
-export function ProjectCard({ project, onDelete }: Props) {
+export function ProjectCard({ project, onEdit, onDelete }: Props) {
   return (
     <Card variant="outlined" sx={{ position: 'relative' }}>
       <CardActionArea
@@ -25,7 +28,7 @@ export function ProjectCard({ project, onDelete }: Props) {
         sx={{ height: '100%', minHeight: PROJECT_CARD_HEIGHT }}
       >
         <CardContent sx={{ overflowWrap: 'anywhere' }}>
-          <Typography variant="h6" component="h2" sx={{ pr: 5 }}>
+          <Typography variant="h6" component="h2" sx={{ pr: 10 }}>
             {project.name}
           </Typography>
           <Typography
@@ -47,17 +50,28 @@ export function ProjectCard({ project, onDelete }: Props) {
         </CardContent>
       </CardActionArea>
 
-      {onDelete && (
-        <Tooltip title="Видалити проєкт">
-          <IconButton
-            aria-label={`Видалити проєкт ${project.name}`}
-            onClick={onDelete}
-            sx={{ position: 'absolute', top: 8, right: 8 }}
-          >
-            <DeleteOutlineIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-      )}
+      <Box sx={{ position: 'absolute', top: 8, right: 8, display: 'flex' }}>
+        {onEdit && (
+          <Tooltip title="Редагувати проєкт">
+            <IconButton
+              aria-label={`Редагувати проєкт ${project.name}`}
+              onClick={onEdit}
+            >
+              <EditIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
+        {onDelete && (
+          <Tooltip title="Видалити проєкт">
+            <IconButton
+              aria-label={`Видалити проєкт ${project.name}`}
+              onClick={onDelete}
+            >
+              <DeleteOutlineIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
+      </Box>
     </Card>
   );
 }

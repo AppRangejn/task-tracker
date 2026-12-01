@@ -15,7 +15,7 @@ import type {
   WorkspaceMember,
   WorkspaceRole,
 } from '../../types/workspace.types';
-import { canManage, isOwner } from '../../utils/permissions';
+import { canRemoveMember, isOwner } from '../../utils/permissions';
 import { RoleChip } from './RoleChip';
 
 interface Props {
@@ -37,7 +37,7 @@ export function MemberListItem({
 }: Props) {
   const { role, user } = member;
   const isTargetOwner = isOwner(role);
-  const canRemove = !isTargetOwner && !isSelf && canManage(myRole);
+  const canRemove = !isSelf && canRemoveMember(myRole, role);
 
   return (
     <ListItem disableGutters divider sx={{ gap: 1 }}>
