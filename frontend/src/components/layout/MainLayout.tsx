@@ -1,0 +1,104 @@
+import { useState } from 'react';
+import { Box, Drawer, Toolbar, Typography } from '@mui/material';
+import { Outlet } from 'react-router-dom';
+import { useActiveWorkspace } from '../../hooks/useActiveWorkspace';
+import { CreateWorkspaceDialog } from '../workspaces/CreateWorkspaceDialog';
+import { WorkspaceMembersDrawer } from '../workspaces/WorkspaceMembersDrawer';
+import { Header } from './Header';
+import { Sidebar } from './Sidebar';
+
+const SIDEBAR_WIDTH = 260;
+
+export function MainLayout() {
+  const { workspace } = useActiveWorkspace();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [membersFor, setMembersFor] = useState<string | null>(null);
+
+  const closeMobile = () => setMobileOpen(false);
+
+  const sidebar = (
+    <>
+      <Toolbar />
+      <Sidebar
+        onNavigate={closeMobile}
+        onCreateWorkspace={() => {
+          closeMobile();
+          setCreateOpen(true);
+        }}
+        onOpenMembers={() => {
+          closeMobile();
+          setMembersFor(workspace?.id ?? null);
+        }}
+      />
+    </>
+  );
+
+  const paperSx = { width: SIDEBAR_WIDTH, boxSizing: 'border-box' } as const;
+
+  return (
+    <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+      <Header onToggleSidebar={() => setMobileOpen((open) => !open)} />
+
+      <Box component="nav" sx={{ width: { md: SIDEBAR_WIDTH }, flexShrink: 0 }}>
+        <Drawer
+          variant="temporary"
+          open={mobileOpen}
+          onClose={closeMobile}
+          sx={{ display: { xs: 'block', md: 'none' } }}
+          slotProps={{ paper: { sx: paperSx } }}
+        >
+          {sidebar}
+        </Drawer>
+        <Drawer
+          variant="permanent"
+          open
+          sx={{ display: { xs: 'none', md: 'block' } }}
+          slotProps={{ paper: { sx: paperSx } }}
+        >
+          {sidebar}
+        </Drawer>
+      </Box>
+
+      <Box
+        sx={{
+          flexGrow: 1,
+          minWidth: 0,
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <Toolbar />
+        <Box component="main" sx={{ flexGrow: 1, p: { xs: 2, sm: 3 } }}>
+          <Outlet />
+        </Box>
+        <Box
+          component="footer"
+          sx={{
+            py: 1.5,
+            borderTop: 1,
+            borderColor: 'divider',
+            textAlign: 'center',
+          }}
+        >
+          <Typography variant="caption" color="text.secondary">
+            Task Tracker © {new Date().getFullYear()}
+          </Typography>
+        </Box>
+      </Box>
+
+      <CreateWorkspaceDialog
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+      />
+
+      {workspace && (
+        <WorkspaceMembersDrawer
+          open={membersFor === workspace.id}
+          workspace={workspace}
+          onClose={() => setMembersFor(null)}
+        />
+      )}
+    </Box>
+  );
+}

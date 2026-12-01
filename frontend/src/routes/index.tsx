@@ -1,5 +1,6 @@
 import { Box, CircularProgress } from '@mui/material';
 import { Navigate, useRoutes } from 'react-router-dom';
+import { MainLayout } from '../components/layout/MainLayout';
 import { useAppSelector } from '../hooks/hooks';
 import { LoginPage } from '../pages/LoginPage';
 import { ProjectBoardPage } from '../pages/ProjectBoardPage';
@@ -28,12 +29,15 @@ export function AppRoutes() {
       ),
     },
     {
-      path: '/workspaces',
-      element: isAuth ? <WorkspacesPage /> : <Navigate to="/login" replace />,
-    },
-    {
-      path: '/workspaces/:workspaceId/projects/:projectId',
-      element: isAuth ? <ProjectBoardPage /> : <Navigate to="/login" replace />,
+      element: isAuth ? <MainLayout /> : <Navigate to="/login" replace />,
+      children: [
+        { path: '/workspaces', element: <WorkspacesPage /> },
+        { path: '/workspaces/:workspaceId', element: <WorkspacesPage /> },
+        {
+          path: '/workspaces/:workspaceId/projects/:projectId',
+          element: <ProjectBoardPage />,
+        },
+      ],
     },
     {
       path: '*',
