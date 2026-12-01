@@ -27,8 +27,7 @@ function App() {
       if (!token) {
         dispatch(logout());
       } else if (getTokenSubject(token) !== userId) {
-        refreshAccessToken().catch(() => {
-        });
+        refreshAccessToken().catch(() => {});
       }
     };
 

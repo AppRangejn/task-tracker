@@ -46,7 +46,6 @@ const NO_REFRESH_URLS = [
 ];
 
 async function rotateTokens(): Promise<string> {
-
   const refreshToken = tokenStorage.get();
   if (!refreshToken) {
     getStore().dispatch(logout());
@@ -63,7 +62,6 @@ async function rotateTokens(): Promise<string> {
     getStore().dispatch(setCredentials(data));
     return data.accessToken;
   } catch (error) {
-
     const status = isAxiosError(error) ? error.response?.status : undefined;
     if (
       (status === 400 || status === 401) &&
@@ -75,18 +73,18 @@ async function rotateTokens(): Promise<string> {
   }
 }
 
+export async function withAuthLock<T>(task: () => Promise<T>): Promise<T> {
+  return 'locks' in navigator
+    ? await navigator.locks.request('auth-refresh', task)
+    : await task();
+}
+
 let refreshPromise: Promise<string> | null = null;
 
 export function refreshAccessToken(): Promise<string> {
-  refreshPromise ??= (async () => {
-    try {
-      return 'locks' in navigator
-        ? await navigator.locks.request('auth-refresh', rotateTokens)
-        : await rotateTokens();
-    } finally {
-      refreshPromise = null;
-    }
-  })();
+  refreshPromise ??= withAuthLock(rotateTokens).finally(() => {
+    refreshPromise = null;
+  });
   return refreshPromise;
 }
 

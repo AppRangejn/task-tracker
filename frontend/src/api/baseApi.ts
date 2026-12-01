@@ -13,10 +13,7 @@ export interface ApiError {
 }
 
 function toApiError(error: unknown): ApiError {
-  if (
-    isAxiosError<{ message?: string | string[] }>(error) &&
-    error.response
-  ) {
+  if (isAxiosError<{ message?: string | string[] }>(error) && error.response) {
     return {
       status: error.response.status,
       message: error.response.data?.message ?? error.message,
@@ -44,6 +41,8 @@ const axiosBaseQuery: BaseQueryFn<
 export const baseApi = createApi({
   reducerPath: 'api',
   baseQuery: axiosBaseQuery,
-  tagTypes: ['Workspace', 'Project', 'Task', 'Comment'],
+  tagTypes: ['Workspaces', 'WorkspaceMembers', 'Projects'],
+  refetchOnFocus: true,
+  refetchOnReconnect: true,
   endpoints: () => ({}),
 });

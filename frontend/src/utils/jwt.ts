@@ -1,4 +1,3 @@
-
 export function getTokenSubject(token: string): string | null {
   try {
     const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
