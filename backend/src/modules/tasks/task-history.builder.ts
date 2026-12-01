@@ -22,7 +22,6 @@ type TrackedField = (typeof TRACKED_FIELDS)[number];
 const serialize = (value: HistoryValue): string | null =>
   value instanceof Date ? value.toISOString() : value;
 
-
 export function buildHistoryEntries(
   task: { id: string } & Record<TrackedField, HistoryValue>,
   changes: Partial<Record<TrackedField, HistoryValue>>,

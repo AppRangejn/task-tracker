@@ -17,6 +17,8 @@ import { TasksService } from './tasks.service';
 
 type Repo = TasksRepository;
 type FoundTask = NonNullable<Awaited<ReturnType<Repo['findWithWorkspace']>>>;
+/** What create, update and findByIdOrThrow return. */
+type SavedTask = Awaited<ReturnType<Repo['findByIdOrThrow']>>;
 type Member = Awaited<ReturnType<WorkspaceAccessService['assertMember']>>;
 
 describe('TasksService', () => {
@@ -42,7 +44,7 @@ describe('TasksService', () => {
   >;
 
   const deadline = new Date('2026-12-15T18:00:00.000Z');
-  const task = {
+  const fields = {
     id: 'task-id',
     projectId: 'project-id',
     title: 'Initial title',
@@ -53,19 +55,29 @@ describe('TasksService', () => {
     deadline,
     createdAt: new Date(),
     updatedAt: new Date(),
+  };
+  const foundTask: FoundTask = {
+    ...fields,
+    project: { workspaceId: 'workspace-id' },
+  };
+  const savedTask: SavedTask = {
+    ...fields,
     assignee: null,
     _count: { comments: 0 },
-    history: [],
-    project: { id: 'project-id', workspaceId: 'workspace-id', name: 'P' },
-  } as unknown as FoundTask;
+  };
 
-  const asMember = (role: WorkspaceRole) => ({ role }) as Member;
+  const asMember = (role: WorkspaceRole): Member => ({
+    workspaceId: 'workspace-id',
+    userId: 'user-id',
+    role,
+    joinedAt: new Date(),
+  });
 
   beforeEach(() => {
     tasksRepository = {
       create: jest.fn(),
-      findWithWorkspace: jest.fn().mockResolvedValue(task),
-      findByIdOrThrow: jest.fn().mockResolvedValue(task),
+      findWithWorkspace: jest.fn().mockResolvedValue(foundTask),
+      findByIdOrThrow: jest.fn().mockResolvedValue(savedTask),
       updateWithHistory: jest.fn(),
       delete: jest.fn(),
     };
@@ -98,10 +110,10 @@ describe('TasksService', () => {
 
   describe('create', () => {
     it('creates a task and emits task.created', async () => {
-      const created = { ...task, id: 'new-task' };
-      tasksRepository.create.mockResolvedValue(
-        created as Awaited<ReturnType<Repo['create']>>,
-      );
+      tasksRepository.create.mockResolvedValue({
+        ...savedTask,
+        id: 'new-task',
+      });
 
       await expect(
         service.create('project-id', 'user-id', {
@@ -139,15 +151,15 @@ describe('TasksService', () => {
 
   describe('update', () => {
     it('records changed fields in history and emits task.updated', async () => {
-      const updated = { ...task, status: TaskStatus.IN_PROGRESS };
-      tasksRepository.updateWithHistory.mockResolvedValue(
-        updated as Awaited<ReturnType<Repo['updateWithHistory']>>,
-      );
+      tasksRepository.updateWithHistory.mockResolvedValue({
+        ...savedTask,
+        status: TaskStatus.IN_PROGRESS,
+      });
 
       await expect(
         service.update('task-id', 'user-id', {
           status: TaskStatus.IN_PROGRESS,
-          priority: TaskPriority.LOW, 
+          priority: TaskPriority.LOW, // unchanged -> no history entry
         }),
       ).resolves.toMatchObject({ status: TaskStatus.IN_PROGRESS });
 
@@ -170,9 +182,7 @@ describe('TasksService', () => {
     });
 
     it('clears nullable fields when null is sent', async () => {
-      tasksRepository.updateWithHistory.mockResolvedValue(
-        task as Awaited<ReturnType<Repo['updateWithHistory']>>,
-      );
+      tasksRepository.updateWithHistory.mockResolvedValue(savedTask);
 
       await service.update('task-id', 'user-id', {
         assigneeId: null,

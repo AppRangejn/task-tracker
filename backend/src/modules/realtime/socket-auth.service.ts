@@ -18,7 +18,6 @@ export class SocketAuthService {
     private readonly configService: ConfigService,
   ) {}
 
-
   middleware = (
     socket: AuthenticatedSocket,
     next: (error?: Error) => void,

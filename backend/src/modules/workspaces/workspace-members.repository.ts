@@ -28,7 +28,6 @@ export class WorkspaceMembersRepository {
     });
   }
 
-
   async remove(workspaceId: string, userId: string) {
     await this.prisma.$transaction([
       this.prisma.task.updateMany({
