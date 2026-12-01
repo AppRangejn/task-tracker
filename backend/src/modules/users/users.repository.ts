@@ -1,11 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { userSummarySelect } from './users.select';
 
 const publicUserSelect = {
-  id: true,
-  email: true,
-  name: true,
+  ...userSummarySelect,
   createdAt: true,
 } satisfies Prisma.UserSelect;
 

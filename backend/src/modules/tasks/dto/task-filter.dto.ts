@@ -9,6 +9,7 @@ import {
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 import { Trim } from '../../../common/transformers/trim.transformer';
 import { TaskPriority, TaskStatus } from '../../../generated/prisma/client';
+import { VALIDATION_LIMITS } from '../../../common/constants';
 
 export class TaskFilterDto extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: TaskStatus })
@@ -26,10 +27,13 @@ export class TaskFilterDto extends PaginationQueryDto {
   @IsUUID()
   assigneeId?: string;
 
-  @ApiPropertyOptional({ example: 'WebSocket', maxLength: 100 })
+  @ApiPropertyOptional({
+    example: 'WebSocket',
+    maxLength: VALIDATION_LIMITS.searchMax,
+  })
   @Trim()
   @IsOptional()
   @IsString()
-  @MaxLength(100)
+  @MaxLength(VALIDATION_LIMITS.searchMax)
   search?: string;
 }

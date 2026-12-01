@@ -9,14 +9,15 @@ import {
   WorkspaceRole,
 } from '../../generated/prisma/client';
 import { ProjectsService } from '../projects/projects.service';
-import { RealtimeGateway } from '../realtime/realtime.gateway';
-import { WorkspacesService } from '../workspaces/workspaces.service';
+import { RealtimeEventsService } from '../realtime/realtime-events.service';
+import { WorkspaceAccessService } from '../workspaces/workspace-access.service';
+import { TaskAccessService } from './task-access.service';
 import { TasksRepository } from './tasks.repository';
 import { TasksService } from './tasks.service';
 
 type Repo = TasksRepository;
-type FoundTask = NonNullable<Awaited<ReturnType<Repo['findById']>>>;
-type Member = Awaited<ReturnType<WorkspacesService['assertMember']>>;
+type FoundTask = NonNullable<Awaited<ReturnType<Repo['findWithWorkspace']>>>;
+type Member = Awaited<ReturnType<WorkspaceAccessService['assertMember']>>;
 
 describe('TasksService', () => {
   let service: TasksService;
@@ -24,30 +25,20 @@ describe('TasksService', () => {
     Pick<
       Repo,
       | 'create'
-      | 'findById'
-      | 'findByIdForResponse'
+      | 'findWithWorkspace'
+      | 'findByIdOrThrow'
       | 'updateWithHistory'
       | 'delete'
-      | 'findComment'
-      | 'updateComment'
-      | 'deleteComment'
     >
   >;
   let projectsService: jest.Mocked<
     Pick<ProjectsService, 'findByIdAndAssertMember'>
   >;
-  let workspacesService: jest.Mocked<
-    Pick<WorkspacesService, 'assertMember' | 'isMember'>
+  let workspaceAccess: jest.Mocked<
+    Pick<WorkspaceAccessService, 'assertMember' | 'isMember'>
   >;
-  let realtimeGateway: jest.Mocked<
-    Pick<
-      RealtimeGateway,
-      | 'emitTaskCreated'
-      | 'emitTaskUpdated'
-      | 'emitTaskDeleted'
-      | 'emitCommentUpdated'
-      | 'emitCommentDeleted'
-    >
+  let events: jest.Mocked<
+    Pick<RealtimeEventsService, 'taskCreated' | 'taskUpdated' | 'taskDeleted'>
   >;
 
   const deadline = new Date('2026-12-15T18:00:00.000Z');
@@ -73,42 +64,41 @@ describe('TasksService', () => {
   beforeEach(() => {
     tasksRepository = {
       create: jest.fn(),
-      findById: jest.fn().mockResolvedValue(task),
-      findByIdForResponse: jest.fn(),
+      findWithWorkspace: jest.fn().mockResolvedValue(task),
+      findByIdOrThrow: jest.fn().mockResolvedValue(task),
       updateWithHistory: jest.fn(),
       delete: jest.fn(),
-      findComment: jest.fn(),
-      updateComment: jest.fn(),
-      deleteComment: jest.fn(),
     };
     projectsService = {
       findByIdAndAssertMember: jest
         .fn()
         .mockResolvedValue({ workspaceId: 'workspace-id' }),
     };
-    workspacesService = {
+    workspaceAccess = {
       assertMember: jest.fn().mockResolvedValue(asMember(WorkspaceRole.MEMBER)),
       isMember: jest.fn().mockResolvedValue(true),
     };
-    realtimeGateway = {
-      emitTaskCreated: jest.fn(),
-      emitTaskUpdated: jest.fn(),
-      emitTaskDeleted: jest.fn(),
-      emitCommentUpdated: jest.fn(),
-      emitCommentDeleted: jest.fn(),
+    events = {
+      taskCreated: jest.fn(),
+      taskUpdated: jest.fn(),
+      taskDeleted: jest.fn(),
     };
 
     service = new TasksService(
       tasksRepository as unknown as TasksRepository,
+      new TaskAccessService(
+        tasksRepository as unknown as TasksRepository,
+        workspaceAccess as unknown as WorkspaceAccessService,
+      ),
       projectsService as unknown as ProjectsService,
-      workspacesService as unknown as WorkspacesService,
-      realtimeGateway as unknown as RealtimeGateway,
+      workspaceAccess as unknown as WorkspaceAccessService,
+      events as unknown as RealtimeEventsService,
     );
   });
 
   describe('create', () => {
     it('creates a task and emits task.created', async () => {
-      const created = { id: 'new-task' };
+      const created = { ...task, id: 'new-task' };
       tasksRepository.create.mockResolvedValue(
         created as Awaited<ReturnType<Repo['create']>>,
       );
@@ -118,7 +108,7 @@ describe('TasksService', () => {
           title: 'New task',
           deadline: '2026-12-15T18:00:00.000Z',
         }),
-      ).resolves.toBe(created);
+      ).resolves.toMatchObject({ id: 'new-task' });
 
       expect(tasksRepository.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -127,14 +117,13 @@ describe('TasksService', () => {
           deadline,
         }),
       );
-      expect(realtimeGateway.emitTaskCreated).toHaveBeenCalledWith(
-        'project-id',
-        created,
+      expect(events.taskCreated).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'new-task' }),
       );
     });
 
     it('rejects an assignee who is not a workspace member with 400', async () => {
-      workspacesService.isMember.mockResolvedValue(false);
+      workspaceAccess.isMember.mockResolvedValue(false);
 
       await expect(
         service.create('project-id', 'user-id', {
@@ -144,13 +133,13 @@ describe('TasksService', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
 
       expect(tasksRepository.create).not.toHaveBeenCalled();
-      expect(realtimeGateway.emitTaskCreated).not.toHaveBeenCalled();
+      expect(events.taskCreated).not.toHaveBeenCalled();
     });
   });
 
   describe('update', () => {
     it('records changed fields in history and emits task.updated', async () => {
-      const updated = { id: 'task-id' };
+      const updated = { ...task, status: TaskStatus.IN_PROGRESS };
       tasksRepository.updateWithHistory.mockResolvedValue(
         updated as Awaited<ReturnType<Repo['updateWithHistory']>>,
       );
@@ -158,9 +147,9 @@ describe('TasksService', () => {
       await expect(
         service.update('task-id', 'user-id', {
           status: TaskStatus.IN_PROGRESS,
-          priority: TaskPriority.LOW, // unchanged -> no history entry
+          priority: TaskPriority.LOW, 
         }),
-      ).resolves.toBe(updated);
+      ).resolves.toMatchObject({ status: TaskStatus.IN_PROGRESS });
 
       const [, data, history] = tasksRepository.updateWithHistory.mock.calls[0];
       expect(data).toEqual(
@@ -175,15 +164,14 @@ describe('TasksService', () => {
           newValue: TaskStatus.IN_PROGRESS,
         },
       ]);
-      expect(realtimeGateway.emitTaskUpdated).toHaveBeenCalledWith(
-        'project-id',
-        updated,
+      expect(events.taskUpdated).toHaveBeenCalledWith(
+        expect.objectContaining({ status: TaskStatus.IN_PROGRESS }),
       );
     });
 
     it('clears nullable fields when null is sent', async () => {
       tasksRepository.updateWithHistory.mockResolvedValue(
-        {} as Awaited<ReturnType<Repo['updateWithHistory']>>,
+        task as Awaited<ReturnType<Repo['updateWithHistory']>>,
       );
 
       await service.update('task-id', 'user-id', {
@@ -209,8 +197,8 @@ describe('TasksService', () => {
           }),
         ]),
       );
-      // Unassigning must not require a membership check.
-      expect(workspacesService.isMember).not.toHaveBeenCalled();
+
+      expect(workspaceAccess.isMember).not.toHaveBeenCalled();
     });
 
     it('does not write or emit when nothing changed', async () => {
@@ -220,14 +208,12 @@ describe('TasksService', () => {
       });
 
       expect(tasksRepository.updateWithHistory).not.toHaveBeenCalled();
-      expect(tasksRepository.findByIdForResponse).toHaveBeenCalledWith(
-        'task-id',
-      );
-      expect(realtimeGateway.emitTaskUpdated).not.toHaveBeenCalled();
+      expect(tasksRepository.findByIdOrThrow).toHaveBeenCalledWith('task-id');
+      expect(events.taskUpdated).not.toHaveBeenCalled();
     });
 
     it('returns 404 for a missing task', async () => {
-      tasksRepository.findById.mockResolvedValue(null);
+      tasksRepository.findWithWorkspace.mockResolvedValue(null);
 
       await expect(
         service.update('missing', 'user-id', { title: 'X1' }),
@@ -235,9 +221,7 @@ describe('TasksService', () => {
     });
 
     it('returns 403 for a user outside the workspace', async () => {
-      workspacesService.assertMember.mockRejectedValue(
-        new ForbiddenException(),
-      );
+      workspaceAccess.assertMember.mockRejectedValue(new ForbiddenException());
 
       await expect(
         service.update('task-id', 'outsider', { title: 'X1' }),
@@ -253,65 +237,24 @@ describe('TasksService', () => {
       );
 
       expect(tasksRepository.delete).not.toHaveBeenCalled();
-      expect(realtimeGateway.emitTaskDeleted).not.toHaveBeenCalled();
+      expect(events.taskDeleted).not.toHaveBeenCalled();
     });
 
     it.each([WorkspaceRole.OWNER, WorkspaceRole.ADMIN])(
       'allows %s to delete a task',
       async (role) => {
-        workspacesService.assertMember.mockResolvedValue(asMember(role));
+        workspaceAccess.assertMember.mockResolvedValue(asMember(role));
 
         await expect(service.remove('task-id', 'user-id')).resolves.toEqual({
           message: 'Task deleted successfully',
         });
 
         expect(tasksRepository.delete).toHaveBeenCalledWith('task-id');
-        expect(realtimeGateway.emitTaskDeleted).toHaveBeenCalledWith(
+        expect(events.taskDeleted).toHaveBeenCalledWith(
           'project-id',
           'task-id',
         );
       },
     );
-  });
-
-  describe('comments', () => {
-    const foreignComment = {
-      id: 'comment-id',
-      taskId: 'task-id',
-      authorId: 'another-user',
-      content: 'Comment',
-    } as Awaited<ReturnType<Repo['findComment']>>;
-
-    it('does not allow editing another user’s comment', async () => {
-      tasksRepository.findComment.mockResolvedValue(foreignComment);
-
-      await expect(
-        service.updateComment('task-id', 'comment-id', 'user-id', {
-          content: 'Updated',
-        }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
-
-      expect(tasksRepository.updateComment).not.toHaveBeenCalled();
-      expect(realtimeGateway.emitCommentUpdated).not.toHaveBeenCalled();
-    });
-
-    it('does not allow deleting another user’s comment', async () => {
-      tasksRepository.findComment.mockResolvedValue(foreignComment);
-
-      await expect(
-        service.removeComment('task-id', 'comment-id', 'user-id'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
-
-      expect(tasksRepository.deleteComment).not.toHaveBeenCalled();
-      expect(realtimeGateway.emitCommentDeleted).not.toHaveBeenCalled();
-    });
-
-    it('returns 404 for a comment that belongs to another task', async () => {
-      tasksRepository.findComment.mockResolvedValue(null);
-
-      await expect(
-        service.removeComment('task-id', 'comment-id', 'user-id'),
-      ).rejects.toBeInstanceOf(NotFoundException);
-    });
   });
 });

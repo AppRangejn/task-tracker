@@ -4,32 +4,20 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
-import { RedisService } from '../../infrastructure/redis/redis.service';
+import { BCRYPT_ROUNDS } from '../../common/constants';
+import { MessageResponseDto } from '../../common/dto/message-response.dto';
 import { UserResponseDto } from '../users/dto/user-response.dto';
 import { UsersService } from '../users/users.service';
+import { AuthResponseDto } from './dto/auth-response.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
-import { RefreshTokenPayload } from './interfaces/jwt-payload.interface';
-
-const BCRYPT_ROUNDS = 10;
-
-export interface AuthResult {
-  user: UserResponseDto;
-  accessToken: string;
-  refreshToken: string;
-}
+import { TokenService } from './token.service';
 
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
-  /**
-   * Hash compared against when the e-mail is unknown, so a failed login takes
-   * the same time whether or not the account exists (no user enumeration).
-   */
   private readonly dummyPasswordHash = bcrypt.hashSync(
     randomUUID(),
     BCRYPT_ROUNDS,
@@ -37,20 +25,17 @@ export class AuthService {
 
   constructor(
     private readonly usersService: UsersService,
-    private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
-    private readonly redisService: RedisService,
+    private readonly tokenService: TokenService,
   ) {}
 
-  async register(dto: RegisterDto): Promise<AuthResult> {
+  async register(dto: RegisterDto): Promise<AuthResponseDto> {
     const existing = await this.usersService.findByEmail(dto.email);
     if (existing) {
       throw new ConflictException('User with this email already exists');
     }
 
     const passwordHash = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
-    // A concurrent registration with the same e-mail fails on the unique
-    // index (P2002) and is mapped to 409 by the global exception filter.
+
     const user = await this.usersService.create({
       email: dto.email,
       passwordHash,
@@ -58,10 +43,10 @@ export class AuthService {
     });
 
     this.logger.log(`User registered: ${user.id}`);
-    return { user, ...(await this.generateTokens(user)) };
+    return this.authenticate(user);
   }
 
-  async login(dto: LoginDto): Promise<AuthResult> {
+  async login(dto: LoginDto): Promise<AuthResponseDto> {
     const credentials = await this.usersService.findAuthCredentialsByEmail(
       dto.email,
     );
@@ -76,23 +61,16 @@ export class AuthService {
 
     const user = await this.usersService.findByIdOrThrow(credentials.id);
     this.logger.log(`User logged in: ${user.id}`);
-    return { user, ...(await this.generateTokens(user)) };
+    return this.authenticate(user);
   }
 
-  /**
-   * Rotates the refresh token: the presented token is atomically removed from
-   * Redis (GETDEL), so each refresh token can be used only once.
-   */
-  async refresh(refreshToken: string): Promise<AuthResult> {
-    const payload = await this.verifyRefreshToken(refreshToken);
+  async refresh(refreshToken: string): Promise<AuthResponseDto> {
+    const payload = await this.tokenService.verifyRefresh(refreshToken);
     if (!payload) {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
-
-    const stored = await this.redisService.getAndDelete(
-      this.getRefreshKey(payload.sub, payload.jti),
-    );
-    if (!stored) {
+    if (!(await this.tokenService.consume(payload))) {
+      this.logger.warn(`Reused or revoked refresh token: user ${payload.sub}`);
       throw new UnauthorizedException('Refresh token revoked or already used');
     }
 
@@ -100,63 +78,19 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException('User no longer exists');
     }
-    return { user, ...(await this.generateTokens(user)) };
+    return this.authenticate(user);
   }
 
-  async logout(refreshToken: string) {
-    const payload = await this.verifyRefreshToken(refreshToken);
+  async logout(refreshToken: string): Promise<MessageResponseDto> {
+    const payload = await this.tokenService.verifyRefresh(refreshToken);
     if (payload) {
-      await this.redisService.del(this.getRefreshKey(payload.sub, payload.jti));
+      await this.tokenService.revoke(payload);
+      this.logger.log(`User logged out: ${payload.sub}`);
     }
-    return { message: 'Logged out successfully' };
+    return MessageResponseDto.of('Logged out successfully');
   }
 
-  private async verifyRefreshToken(
-    token: string,
-  ): Promise<RefreshTokenPayload | null> {
-    try {
-      return await this.jwtService.verifyAsync<RefreshTokenPayload>(token, {
-        secret: this.configService.getOrThrow<string>('jwt.refreshSecret'),
-      });
-    } catch {
-      return null;
-    }
-  }
-
-  private async generateTokens(user: { id: string; email: string }) {
-    const jti = randomUUID();
-    const payload = { sub: user.id, email: user.email };
-
-    const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(payload, {
-        secret: this.configService.getOrThrow<string>('jwt.accessSecret'),
-        expiresIn: this.configService.getOrThrow<JwtSignOptions['expiresIn']>(
-          'jwt.accessExpiresIn',
-        ),
-      }),
-      this.jwtService.signAsync(
-        { ...payload, jti },
-        {
-          secret: this.configService.getOrThrow<string>('jwt.refreshSecret'),
-          expiresIn: this.configService.getOrThrow<JwtSignOptions['expiresIn']>(
-            'jwt.refreshExpiresIn',
-          ),
-        },
-      ),
-    ]);
-
-    // The token was just signed by us, so decoding (without verifying) is safe.
-    const { exp } = this.jwtService.decode<RefreshTokenPayload>(refreshToken);
-    await this.redisService.set(
-      this.getRefreshKey(user.id, jti),
-      '1',
-      Math.max(1, exp - Math.floor(Date.now() / 1000)),
-    );
-
-    return { accessToken, refreshToken };
-  }
-
-  private getRefreshKey(userId: string, jti: string): string {
-    return `refresh_token:${userId}:${jti}`;
+  private async authenticate(user: UserResponseDto) {
+    return AuthResponseDto.from(user, await this.tokenService.issue(user));
   }
 }

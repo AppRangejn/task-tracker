@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+
+const withTaskCount = {
+  _count: { select: { tasks: true } },
+} satisfies Prisma.ProjectInclude;
 
 @Injectable()
 export class ProjectsRepository {
@@ -10,24 +15,13 @@ export class ProjectsRepository {
     name: string;
     description?: string;
   }) {
-    return this.prisma.project.create({
-      data,
-      include: {
-        _count: {
-          select: { tasks: true },
-        },
-      },
-    });
+    return this.prisma.project.create({ data, include: withTaskCount });
   }
 
   async findAllByWorkspace(workspaceId: string) {
     return this.prisma.project.findMany({
       where: { workspaceId },
-      include: {
-        _count: {
-          select: { tasks: true },
-        },
-      },
+      include: withTaskCount,
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -35,11 +29,7 @@ export class ProjectsRepository {
   async findById(projectId: string) {
     return this.prisma.project.findUnique({
       where: { id: projectId },
-      include: {
-        _count: {
-          select: { tasks: true },
-        },
-      },
+      include: withTaskCount,
     });
   }
 
@@ -50,17 +40,11 @@ export class ProjectsRepository {
     return this.prisma.project.update({
       where: { id: projectId },
       data,
-      include: {
-        _count: {
-          select: { tasks: true },
-        },
-      },
+      include: withTaskCount,
     });
   }
 
   async delete(projectId: string) {
-    return this.prisma.project.delete({
-      where: { id: projectId },
-    });
+    await this.prisma.project.delete({ where: { id: projectId } });
   }
 }

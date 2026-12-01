@@ -6,6 +6,7 @@ import { RedisService } from '../../infrastructure/redis/redis.service';
 import { UserResponseDto } from '../users/dto/user-response.dto';
 import { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
+import { TokenService } from './token.service';
 
 const config: Record<string, string> = {
   'jwt.accessSecret': 'a'.repeat(32),
@@ -62,11 +63,14 @@ describe('AuthService', () => {
     };
     jwtService = new JwtService({});
 
-    service = new AuthService(
-      usersService as unknown as UsersService,
+    const tokenService = new TokenService(
       jwtService,
       { getOrThrow: (key: string) => config[key] } as unknown as ConfigService,
       redisService as unknown as RedisService,
+    );
+    service = new AuthService(
+      usersService as unknown as UsersService,
+      tokenService,
     );
   });
 

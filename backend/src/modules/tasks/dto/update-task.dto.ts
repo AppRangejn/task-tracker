@@ -11,25 +11,22 @@ import {
 import { Trim } from '../../../common/transformers/trim.transformer';
 import { IsOptionalNotNull } from '../../../common/validators/is-optional-not-null.decorator';
 import { TaskPriority, TaskStatus } from '../../../generated/prisma/client';
+import { VALIDATION_LIMITS } from '../../../common/constants';
 
-/**
- * Partial update. `description`, `deadline` and `assigneeId` accept `null`
- * to clear the value; `title`, `status` and `priority` reject `null`.
- */
 export class UpdateTaskDto {
   @ApiPropertyOptional({ example: 'Implement WebSocket gateway' })
   @Trim()
   @IsOptionalNotNull()
   @IsString()
-  @MinLength(2)
-  @MaxLength(150)
+  @MinLength(VALIDATION_LIMITS.taskTitleMin)
+  @MaxLength(VALIDATION_LIMITS.taskTitleMax)
   title?: string;
 
   @ApiPropertyOptional({ nullable: true })
   @Trim()
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(VALIDATION_LIMITS.taskDescriptionMax)
   description?: string | null;
 
   @ApiPropertyOptional({ enum: TaskStatus })
@@ -44,7 +41,7 @@ export class UpdateTaskDto {
 
   @ApiPropertyOptional({ example: '2026-12-15T18:00:00.000Z', nullable: true })
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   deadline?: string | null;
 
   @ApiPropertyOptional({ format: 'uuid', nullable: true })

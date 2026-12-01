@@ -11,13 +11,14 @@ import {
 import { Trim } from '../../../common/transformers/trim.transformer';
 import { IsOptionalNotNull } from '../../../common/validators/is-optional-not-null.decorator';
 import { TaskPriority, TaskStatus } from '../../../generated/prisma/client';
+import { VALIDATION_LIMITS } from '../../../common/constants';
 
 export class CreateTaskDto {
   @ApiProperty({ example: 'Implement WebSocket gateway for Kanban board' })
   @Trim()
   @IsString()
-  @MinLength(2)
-  @MaxLength(150)
+  @MinLength(VALIDATION_LIMITS.taskTitleMin)
+  @MaxLength(VALIDATION_LIMITS.taskTitleMax)
   title!: string;
 
   @ApiPropertyOptional({
@@ -27,7 +28,7 @@ export class CreateTaskDto {
   @Trim()
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(VALIDATION_LIMITS.taskDescriptionMax)
   description?: string | null;
 
   @ApiPropertyOptional({ enum: TaskStatus, default: TaskStatus.TODO })
@@ -45,7 +46,7 @@ export class CreateTaskDto {
     nullable: true,
   })
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   deadline?: string | null;
 
   @ApiPropertyOptional({ format: 'uuid', nullable: true })

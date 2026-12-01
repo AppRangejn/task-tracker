@@ -16,7 +16,6 @@ interface AuthResponse {
   user: { id: string; email: string; name: string };
 }
 
-/** Narrows an unknown response body to an object with string-keyed fields. */
 const body = (response: request.Response) =>
   response.body as Record<string, unknown>;
 
@@ -225,6 +224,37 @@ describe('Task Tracker critical flow (e2e)', () => {
       .get(`/api/tasks/${randomUUID()}`)
       .set('Authorization', ownerAuth)
       .expect(404);
+  });
+
+  it('answers malformed input with 4xx instead of 500', async () => {
+    const user = await http
+      .post('/api/auth/login')
+      .send({ email: ownerEmail, password: 'StrongPass123!' })
+      .expect(200);
+    const { accessToken, refreshToken } = user.body as AuthResponse;
+    refreshTokens.push(refreshToken);
+    const auth = `Bearer ${accessToken}`;
+    const projectId = randomUUID();
+
+    await http
+      .get(`/api/projects/${projectId}/tasks?page=100000000000000000000`)
+      .set('Authorization', auth)
+      .expect(400);
+    await http
+      .post(`/api/projects/${projectId}/tasks`)
+      .set('Authorization', auth)
+      .send({ title: 'Date', deadline: '2027-02-30' })
+      .expect(400);
+    await http
+      .post('/api/workspaces')
+      .set('Authorization', auth)
+      .send({ name: 'a\u0000b' })
+      .expect(400);
+    await http
+      .post('/api/workspaces')
+      .set('Authorization', auth)
+      .send({ name: 'a'.repeat(200_000) })
+      .expect(413);
   });
 
   it('rotates refresh tokens and rejects reuse', async () => {

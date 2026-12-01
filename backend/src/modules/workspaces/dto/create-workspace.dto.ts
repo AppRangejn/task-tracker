@@ -1,12 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, MaxLength, MinLength } from 'class-validator';
 import { Trim } from '../../../common/transformers/trim.transformer';
+import { VALIDATION_LIMITS } from '../../../common/constants';
 
 export class CreateWorkspaceDto {
   @ApiProperty({ example: 'Engineering' })
   @Trim()
   @IsString()
-  @MinLength(2)
-  @MaxLength(60)
+  @MinLength(VALIDATION_LIMITS.workspaceNameMin)
+  @MaxLength(VALIDATION_LIMITS.workspaceNameMax)
   name!: string;
 }

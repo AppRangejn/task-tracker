@@ -2,20 +2,21 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEmail, IsEnum, IsOptional, MaxLength } from 'class-validator';
 import { NormalizeEmail } from '../../../common/transformers/trim.transformer';
 import { WorkspaceRole } from '../../../generated/prisma/client';
+import { ASSIGNABLE_ROLES, VALIDATION_LIMITS } from '../../../common/constants';
 
 export class InviteMemberDto {
   @ApiProperty({ example: 'colleague@example.com' })
   @NormalizeEmail()
   @IsEmail()
-  @MaxLength(254)
+  @MaxLength(VALIDATION_LIMITS.emailMax)
   email!: string;
 
   @ApiPropertyOptional({
-    enum: [WorkspaceRole.ADMIN, WorkspaceRole.MEMBER],
+    enum: ASSIGNABLE_ROLES,
     default: WorkspaceRole.MEMBER,
   })
   @IsOptional()
-  @IsEnum([WorkspaceRole.ADMIN, WorkspaceRole.MEMBER], {
+  @IsEnum(ASSIGNABLE_ROLES, {
     message: 'Role must be either ADMIN or MEMBER',
   })
   role?: WorkspaceRole;

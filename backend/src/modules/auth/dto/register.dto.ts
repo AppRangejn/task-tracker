@@ -4,25 +4,29 @@ import {
   NormalizeEmail,
   Trim,
 } from '../../../common/transformers/trim.transformer';
+import { VALIDATION_LIMITS } from '../../../common/constants';
 
 export class RegisterDto {
   @ApiProperty({ example: 'jane@example.com' })
   @NormalizeEmail()
   @IsEmail()
-  @MaxLength(254)
+  @MaxLength(VALIDATION_LIMITS.emailMax)
   email!: string;
 
-  // bcrypt only uses the first 72 bytes of the password.
-  @ApiProperty({ example: 'StrongPass123!', minLength: 8, maxLength: 72 })
+  @ApiProperty({
+    example: 'StrongPass123!',
+    minLength: VALIDATION_LIMITS.passwordMin,
+    maxLength: VALIDATION_LIMITS.passwordMax,
+  })
   @IsString()
-  @MinLength(8)
-  @MaxLength(72)
+  @MinLength(VALIDATION_LIMITS.passwordMin)
+  @MaxLength(VALIDATION_LIMITS.passwordMax)
   password!: string;
 
   @ApiProperty({ example: 'Jane' })
   @Trim()
   @IsString()
-  @MinLength(2)
-  @MaxLength(50)
+  @MinLength(VALIDATION_LIMITS.userNameMin)
+  @MaxLength(VALIDATION_LIMITS.userNameMax)
   name!: string;
 }

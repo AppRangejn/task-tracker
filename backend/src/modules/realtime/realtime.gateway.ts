@@ -1,6 +1,9 @@
-import { ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { JwtService } from '@nestjs/jwt';
+import {
+  ForbiddenException,
+  Logger,
+  NotFoundException,
+  ValidationPipe,
+} from '@nestjs/common';
 import {
   ConnectedSocket,
   MessageBody,
@@ -12,19 +15,25 @@ import {
   WebSocketServer,
   WsException,
 } from '@nestjs/websockets';
-import { Namespace, Socket } from 'socket.io';
 import { isUUID } from 'class-validator';
-import { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
+import { Namespace } from 'socket.io';
+import {
+  projectRoom,
+  REALTIME_NAMESPACE,
+  WS_ERRORS,
+  WS_EVENTS,
+} from '../../common/constants';
 import { ProjectsService } from '../projects/projects.service';
+import { JoinProjectDto } from './dto/join-project.dto';
+import { SocketAuthService } from './socket-auth.service';
+import type { AuthenticatedSocket } from './socket-auth.service';
 
-interface AuthenticatedSocket extends Socket {
-  data: {
-    user?: JwtPayload;
-  };
-}
+const joinProjectPipe = new ValidationPipe({
+  transform: true,
+  exceptionFactory: () => new WsException(WS_ERRORS.invalidProjectId),
+});
 
-// CORS for Socket.IO is configured in ConfiguredIoAdapter (configure-app.ts).
-@WebSocketGateway({ namespace: '/realtime' })
+@WebSocketGateway({ namespace: REALTIME_NAMESPACE })
 export class RealtimeGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
 {
@@ -34,36 +43,12 @@ export class RealtimeGateway
   private readonly logger = new Logger(RealtimeGateway.name);
 
   constructor(
-    private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
+    private readonly socketAuth: SocketAuthService,
     private readonly projectsService: ProjectsService,
   ) {}
 
-  /**
-   * Authenticates in a namespace middleware rather than in handleConnection:
-   * the client is only connected (and can send events) after the token has
-   * been verified, so there is no window where messages arrive unauthenticated.
-   */
   afterInit(namespace: Namespace) {
-    namespace.use((socket: AuthenticatedSocket, next) => {
-      const token = this.extractToken(socket);
-      if (!token) {
-        next(new Error('Unauthorized'));
-        return;
-      }
-      this.jwtService
-        .verifyAsync<JwtPayload>(token, {
-          secret: this.configService.getOrThrow<string>('jwt.accessSecret'),
-        })
-        .then((payload) => {
-          socket.data.user = { sub: payload.sub, email: payload.email };
-          next();
-        })
-        .catch(() => {
-          this.logger.warn(`Unauthorized socket rejected: ${socket.id}`);
-          next(new Error('Unauthorized'));
-        });
-    });
+    namespace.use(this.socketAuth.middleware);
   }
 
   handleConnection(client: AuthenticatedSocket) {
@@ -76,97 +61,44 @@ export class RealtimeGateway
     this.logger.log(`Client disconnected: ${client.id}`);
   }
 
-  @SubscribeMessage('joinProject')
+  @SubscribeMessage(WS_EVENTS.joinProject)
   async handleJoinProject(
     @ConnectedSocket() client: AuthenticatedSocket,
-    @MessageBody() payload: { projectId?: string },
+    @MessageBody(joinProjectPipe) { projectId }: JoinProjectDto,
   ) {
     const userId = client.data.user?.sub;
     if (!userId) {
-      throw new WsException('Unauthorized');
-    }
-    if (!payload?.projectId || !isUUID(payload.projectId)) {
-      throw new WsException('A valid projectId is required');
+      throw new WsException(WS_ERRORS.unauthorized);
     }
 
     try {
-      await this.projectsService.findByIdAndAssertMember(
-        payload.projectId,
-        userId,
-      );
+      await this.projectsService.findByIdAndAssertMember(projectId, userId);
     } catch (error) {
       if (
         error instanceof ForbiddenException ||
         error instanceof NotFoundException
       ) {
-        throw new WsException('Access denied to this project');
+        this.logger.warn(`Join denied: user ${userId}, project ${projectId}`);
+        throw new WsException(WS_ERRORS.accessDenied);
       }
       throw error;
     }
 
-    const room = this.getProjectRoom(payload.projectId);
-    await client.join(room);
-    return { event: 'joinedProject', data: { projectId: payload.projectId } };
+    await client.join(projectRoom(projectId));
+    return { event: WS_EVENTS.joinedProject, data: { projectId } };
   }
 
-  @SubscribeMessage('leaveProject')
+  @SubscribeMessage(WS_EVENTS.leaveProject)
   async handleLeaveProject(
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() payload: { projectId?: string },
   ) {
     if (payload?.projectId && isUUID(payload.projectId)) {
-      await client.leave(this.getProjectRoom(payload.projectId));
+      await client.leave(projectRoom(payload.projectId));
     }
-    return { event: 'leftProject', data: { projectId: payload?.projectId } };
-  }
-
-  emitTaskCreated(projectId: string, task: unknown) {
-    this.server.to(this.getProjectRoom(projectId)).emit('task.created', task);
-  }
-
-  emitTaskUpdated(projectId: string, task: unknown) {
-    this.server.to(this.getProjectRoom(projectId)).emit('task.updated', task);
-  }
-
-  emitTaskDeleted(projectId: string, taskId: string) {
-    this.server
-      .to(this.getProjectRoom(projectId))
-      .emit('task.deleted', { id: taskId, projectId });
-  }
-
-  emitCommentAdded(projectId: string, taskId: string, comment: unknown) {
-    this.server
-      .to(this.getProjectRoom(projectId))
-      .emit('task.comment_added', { taskId, comment });
-  }
-
-  emitCommentUpdated(projectId: string, taskId: string, comment: unknown) {
-    this.server
-      .to(this.getProjectRoom(projectId))
-      .emit('task.comment_updated', { taskId, comment });
-  }
-
-  emitCommentDeleted(projectId: string, taskId: string, commentId: string) {
-    this.server
-      .to(this.getProjectRoom(projectId))
-      .emit('task.comment_deleted', { taskId, commentId });
-  }
-
-  private getProjectRoom(projectId: string): string {
-    return `project:${projectId}`;
-  }
-
-  private extractToken(client: Socket): string | null {
-    const authToken: unknown = client.handshake.auth?.token;
-    if (typeof authToken === 'string' && authToken.length > 0) {
-      return authToken.replace(/^Bearer\s+/i, '');
-    }
-
-    const header = client.handshake.headers?.authorization;
-    if (typeof header === 'string' && header.startsWith('Bearer ')) {
-      return header.slice(7);
-    }
-
-    return null;
+    return {
+      event: WS_EVENTS.leftProject,
+      data: { projectId: payload?.projectId },
+    };
   }
 }

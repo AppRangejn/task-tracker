@@ -2,33 +2,37 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, WorkspaceRole } from '../../generated/prisma/client';
+import { MANAGER_ROLES } from '../../common/constants';
+import { MessageResponseDto } from '../../common/dto/message-response.dto';
 import { ProjectsService } from '../projects/projects.service';
-import { RealtimeGateway } from '../realtime/realtime.gateway';
-import { WorkspacesService } from '../workspaces/workspaces.service';
-import { CreateCommentDto } from './dto/create-comment.dto';
+import { RealtimeEventsService } from '../realtime/realtime-events.service';
+import { WorkspaceAccessService } from '../workspaces/workspace-access.service';
 import { CreateTaskDto } from './dto/create-task.dto';
+import { TaskDetailsResponseDto } from './dto/task-details-response.dto';
 import { TaskFilterDto } from './dto/task-filter.dto';
+import { TaskListResponseDto } from './dto/task-list-response.dto';
+import { TaskResponseDto } from './dto/task-response.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
-import { HistoryEntry, TasksRepository } from './tasks.repository';
-
-type HistoryValue = string | Date | null;
-
-const serializeHistoryValue = (value: HistoryValue): string | null =>
-  value instanceof Date ? value.toISOString() : value;
+import { TaskAccessService } from './task-access.service';
+import { buildHistoryEntries } from './task-history.builder';
+import { TasksRepository } from './tasks.repository';
 
 const toDate = (value: string | null | undefined) =>
-  value === undefined ? undefined : value === null ? null : new Date(value);
+  value ? new Date(value) : value === null ? null : undefined;
 
 @Injectable()
 export class TasksService {
+  private readonly logger = new Logger(TasksService.name);
+
   constructor(
     private readonly tasksRepository: TasksRepository,
+    private readonly taskAccess: TaskAccessService,
     private readonly projectsService: ProjectsService,
-    private readonly workspacesService: WorkspacesService,
-    private readonly realtimeGateway: RealtimeGateway,
+    private readonly workspaceAccess: WorkspaceAccessService,
+    private readonly events: RealtimeEventsService,
   ) {}
 
   async create(projectId: string, userId: string, dto: CreateTaskDto) {
@@ -40,17 +44,20 @@ export class TasksService {
       await this.assertAssignable(project.workspaceId, dto.assigneeId);
     }
 
-    const task = await this.tasksRepository.create({
-      projectId,
-      title: dto.title,
-      description: dto.description ?? undefined,
-      status: dto.status,
-      priority: dto.priority,
-      deadline: toDate(dto.deadline) ?? undefined,
-      assigneeId: dto.assigneeId ?? undefined,
-    });
+    const task = TaskResponseDto.from(
+      await this.tasksRepository.create({
+        projectId,
+        title: dto.title,
+        description: dto.description ?? undefined,
+        status: dto.status,
+        priority: dto.priority,
+        deadline: toDate(dto.deadline) ?? undefined,
+        assigneeId: dto.assigneeId ?? undefined,
+      }),
+    );
 
-    this.realtimeGateway.emitTaskCreated(projectId, task);
+    this.logger.log(`Task created: ${task.id} by user ${userId}`);
+    this.events.taskCreated(task);
     return task;
   }
 
@@ -60,174 +67,78 @@ export class TasksService {
     filter: TaskFilterDto,
   ) {
     await this.projectsService.findByIdAndAssertMember(projectId, userId);
-    return this.tasksRepository.findAllByProject(projectId, filter);
+    const [items, total] = await this.tasksRepository.findPage(
+      projectId,
+      filter,
+    );
+    const { page, limit } = filter;
+    return TaskListResponseDto.from(items, { total, page, limit });
   }
 
   async findOne(taskId: string, userId: string) {
-    const { task } = await this.findTaskForMember(taskId, userId);
-    return task;
+    await this.taskAccess.findTaskForMember(taskId, userId);
+    const task = await this.tasksRepository.findDetails(taskId);
+    if (!task) {
+      throw new NotFoundException('Task not found');
+    }
+    return TaskDetailsResponseDto.from(task);
   }
 
   async update(taskId: string, userId: string, dto: UpdateTaskDto) {
-    const { task } = await this.findTaskForMember(taskId, userId);
+    const { task } = await this.taskAccess.findTaskForMember(taskId, userId);
 
     if (dto.assigneeId) {
       await this.assertAssignable(task.project.workspaceId, dto.assigneeId);
     }
 
-    const deadline = toDate(dto.deadline);
-    const updateData: Prisma.TaskUncheckedUpdateInput = {
+    const changes = {
       title: dto.title,
       description: dto.description,
       status: dto.status,
       priority: dto.priority,
-      deadline,
       assigneeId: dto.assigneeId,
+      deadline: toDate(dto.deadline),
     };
+    const history = buildHistoryEntries(task, changes, userId);
 
-    // Only fields present in the payload are compared; undefined = unchanged.
-    const historyEntries: HistoryEntry[] = [];
-    const trackChange = (
-      field: string,
-      oldValue: HistoryValue,
-      newValue: HistoryValue | undefined,
-    ) => {
-      if (newValue === undefined) return;
-      const before = serializeHistoryValue(oldValue);
-      const after = serializeHistoryValue(newValue);
-      if (before !== after) {
-        historyEntries.push({
-          taskId,
-          changedById: userId,
-          field,
-          oldValue: before,
-          newValue: after,
-        });
-      }
-    };
-
-    trackChange('title', task.title, dto.title);
-    trackChange('description', task.description, dto.description);
-    trackChange('status', task.status, dto.status);
-    trackChange('priority', task.priority, dto.priority);
-    trackChange('assigneeId', task.assigneeId, dto.assigneeId);
-    trackChange('deadline', task.deadline, deadline);
-
-    if (historyEntries.length === 0) {
-      // Nothing changed: no write, no history row, no realtime event.
-      return this.tasksRepository.findByIdForResponse(taskId);
+    if (history.length === 0) {
+      return TaskResponseDto.from(
+        await this.tasksRepository.findByIdOrThrow(taskId),
+      );
     }
 
-    const updatedTask = await this.tasksRepository.updateWithHistory(
-      taskId,
-      updateData,
-      historyEntries,
+    const updated = TaskResponseDto.from(
+      await this.tasksRepository.updateWithHistory(taskId, changes, history),
     );
-
-    this.realtimeGateway.emitTaskUpdated(task.projectId, updatedTask);
-    return updatedTask;
+    this.logger.log(
+      `Task updated: ${taskId} (${history.map((entry) => entry.field).join(', ')}) by user ${userId}`,
+    );
+    this.events.taskUpdated(updated);
+    return updated;
   }
 
   async remove(taskId: string, userId: string) {
-    const { task, member } = await this.findTaskForMember(taskId, userId);
-
-    if (
-      member.role !== WorkspaceRole.OWNER &&
-      member.role !== WorkspaceRole.ADMIN
-    ) {
+    const { task, member } = await this.taskAccess.findTaskForMember(
+      taskId,
+      userId,
+    );
+    if (!MANAGER_ROLES.includes(member.role)) {
       throw new ForbiddenException(
         'Only workspace admin/owner can delete this task',
       );
     }
 
     await this.tasksRepository.delete(taskId);
-    this.realtimeGateway.emitTaskDeleted(task.projectId, taskId);
-    return { message: 'Task deleted successfully' };
-  }
-
-  async addComment(taskId: string, userId: string, dto: CreateCommentDto) {
-    const { task } = await this.findTaskForMember(taskId, userId);
-    const comment = await this.tasksRepository.addComment(
-      taskId,
-      userId,
-      dto.content,
-    );
-
-    this.realtimeGateway.emitCommentAdded(task.projectId, taskId, comment);
-    return comment;
-  }
-
-  async getComments(taskId: string, userId: string) {
-    await this.findTaskForMember(taskId, userId);
-    return this.tasksRepository.findComments(taskId);
-  }
-
-  async updateComment(
-    taskId: string,
-    commentId: string,
-    userId: string,
-    dto: CreateCommentDto,
-  ) {
-    const { task } = await this.findTaskForMember(taskId, userId);
-    await this.assertCommentAuthor(taskId, commentId, userId, 'edit');
-
-    const updatedComment = await this.tasksRepository.updateComment(
-      commentId,
-      dto.content,
-    );
-    this.realtimeGateway.emitCommentUpdated(
-      task.projectId,
-      taskId,
-      updatedComment,
-    );
-    return updatedComment;
-  }
-
-  async removeComment(taskId: string, commentId: string, userId: string) {
-    const { task } = await this.findTaskForMember(taskId, userId);
-    await this.assertCommentAuthor(taskId, commentId, userId, 'delete');
-
-    await this.tasksRepository.deleteComment(commentId);
-    this.realtimeGateway.emitCommentDeleted(task.projectId, taskId, commentId);
-    return { message: 'Comment deleted successfully' };
-  }
-
-  private async findTaskForMember(taskId: string, userId: string) {
-    const task = await this.tasksRepository.findById(taskId);
-    if (!task) {
-      throw new NotFoundException('Task not found');
-    }
-    const member = await this.workspacesService.assertMember(
-      task.project.workspaceId,
-      userId,
-    );
-    return { task, member };
+    this.logger.log(`Task deleted: ${taskId} by user ${userId}`);
+    this.events.taskDeleted(task.projectId, taskId);
+    return MessageResponseDto.of('Task deleted successfully');
   }
 
   private async assertAssignable(workspaceId: string, assigneeId: string) {
-    const isMember = await this.workspacesService.isMember(
-      workspaceId,
-      assigneeId,
-    );
-    if (!isMember) {
+    if (!(await this.workspaceAccess.isMember(workspaceId, assigneeId))) {
       throw new BadRequestException(
         'Assignee must be a member of this workspace',
       );
-    }
-  }
-
-  private async assertCommentAuthor(
-    taskId: string,
-    commentId: string,
-    userId: string,
-    action: 'edit' | 'delete',
-  ) {
-    const comment = await this.tasksRepository.findComment(taskId, commentId);
-    if (!comment) {
-      throw new NotFoundException('Comment not found');
-    }
-    if (comment.authorId !== userId) {
-      throw new ForbiddenException(`You can only ${action} your own comments`);
     }
   }
 }
