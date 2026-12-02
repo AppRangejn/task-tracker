@@ -14,16 +14,28 @@ if (!connectionString) {
   throw new Error('DATABASE_URL must be set to seed the database');
 }
 
+if (
+  process.env.NODE_ENV === 'production' &&
+  process.env.SEED_ALLOW_PRODUCTION !== 'true'
+) {
+  console.error(
+    'Refusing to seed demo users with a published password while NODE_ENV=production.\n' +
+      'Only for a local, unreachable setup: rerun with SEED_ALLOW_PRODUCTION=true.',
+  );
+  process.exit(1);
+}
+
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString }),
 });
+
 
 async function seed() {
   const passwordHash = await bcrypt.hash('DemoPass123!', BCRYPT_ROUNDS);
 
   const owner = await prisma.user.upsert({
     where: { email: 'demo@tasktracker.dev' },
-    update: { name: 'Demo User' },
+    update: {},
     create: {
       email: 'demo@tasktracker.dev',
       name: 'Demo User',
@@ -33,7 +45,7 @@ async function seed() {
 
   const member = await prisma.user.upsert({
     where: { email: 'member@tasktracker.dev' },
-    update: { name: 'Demo Member' },
+    update: {},
     create: {
       email: 'member@tasktracker.dev',
       name: 'Demo Member',
@@ -43,7 +55,7 @@ async function seed() {
 
   const workspace = await prisma.workspace.upsert({
     where: { id: '00000000-0000-4000-8000-000000000001' },
-    update: { name: 'Demo Engineering Workspace' },
+    update: {},
     create: {
       id: '00000000-0000-4000-8000-000000000001',
       name: 'Demo Engineering Workspace',
@@ -57,7 +69,7 @@ async function seed() {
         userId: owner.id,
       },
     },
-    update: { role: WorkspaceRole.OWNER },
+    update: {},
     create: {
       workspaceId: workspace.id,
       userId: owner.id,
@@ -72,7 +84,7 @@ async function seed() {
         userId: member.id,
       },
     },
-    update: { role: WorkspaceRole.MEMBER },
+    update: {},
     create: {
       workspaceId: workspace.id,
       userId: member.id,
@@ -82,11 +94,7 @@ async function seed() {
 
   const project = await prisma.project.upsert({
     where: { id: '00000000-0000-4000-8000-000000000002' },
-    update: {
-      workspaceId: workspace.id,
-      name: 'Core Platform',
-      description: 'Demonstration project for the Task Tracker',
-    },
+    update: {},
     create: {
       id: '00000000-0000-4000-8000-000000000002',
       workspaceId: workspace.id,
@@ -130,7 +138,7 @@ async function seed() {
     const { id, ...data } = task;
     await prisma.task.upsert({
       where: { id },
-      update: { ...data, projectId: project.id },
+      update: {},
       create: { ...data, id, projectId: project.id },
     });
   }

@@ -19,19 +19,27 @@ export class TokenService {
     private readonly redisService: RedisService,
   ) {}
 
-  async issue(user: { id: string; email: string }): Promise<TokenPairDto> {
+  /**
+   * Issues a token pair. Refresh tokens of one login share a family id
+   * (`fid`); only the newest token of a family is stored, so presenting an
+   * older one is detected as reuse and ends the whole family.
+   */
+  async issue(
+    user: { id: string; email: string },
+    familyId: string = randomUUID(),
+  ): Promise<TokenPairDto> {
     const jti = randomUUID();
     const payload = { sub: user.id, email: user.email };
 
     const [accessToken, refreshToken] = await Promise.all([
       this.sign(payload, 'access'),
-      this.sign({ ...payload, jti }, 'refresh'),
+      this.sign({ ...payload, jti, fid: familyId }, 'refresh'),
     ]);
 
     const { exp } = this.jwtService.decode<RefreshTokenPayload>(refreshToken);
     await this.redisService.set(
-      this.getKey(user.id, jti),
-      '1',
+      this.getKey(user.id, familyId),
+      jti,
       Math.max(MIN_REDIS_TTL_SECONDS, exp - Math.floor(Date.now() / 1000)),
     );
 
@@ -40,22 +48,39 @@ export class TokenService {
 
   async verifyRefresh(token: string): Promise<RefreshTokenPayload | null> {
     try {
-      return await this.jwtService.verifyAsync<RefreshTokenPayload>(token, {
-        secret: this.configService.getOrThrow<string>('jwt.refreshSecret'),
-        algorithms: [JWT_ALGORITHM],
-      });
+      const payload = await this.jwtService.verifyAsync<RefreshTokenPayload>(
+        token,
+        {
+          secret: this.configService.getOrThrow<string>('jwt.refreshSecret'),
+          algorithms: [JWT_ALGORITHM],
+        },
+      );
+      return typeof payload.jti === 'string' && typeof payload.fid === 'string'
+        ? payload
+        : null;
     } catch {
       return null;
     }
   }
 
-  async consume({ sub, jti }: RefreshTokenPayload): Promise<boolean> {
-    const stored = await this.redisService.getAndDelete(this.getKey(sub, jti));
-    return stored !== null;
+  /**
+   * Uses up the refresh token. Returns `'ok'` when it was the newest token of
+   * its family, `'reused'` when an older token was presented (the family is
+   * revoked), and `'revoked'` when the family no longer exists.
+   */
+  async consume({
+    sub,
+    jti,
+    fid,
+  }: RefreshTokenPayload): Promise<'ok' | 'reused' | 'revoked'> {
+    const current = await this.redisService.getAndDelete(this.getKey(sub, fid));
+    if (current === null) return 'revoked';
+    return current === jti ? 'ok' : 'reused';
   }
 
-  async revoke({ sub, jti }: RefreshTokenPayload): Promise<void> {
-    await this.redisService.del(this.getKey(sub, jti));
+  /** Ends the token's family, even if a newer token of it was issued since. */
+  async revoke({ sub, fid }: RefreshTokenPayload): Promise<void> {
+    await this.redisService.del(this.getKey(sub, fid));
   }
 
   private sign(payload: object, kind: 'access' | 'refresh') {
@@ -68,7 +93,7 @@ export class TokenService {
     });
   }
 
-  private getKey(userId: string, jti: string): string {
-    return `${REFRESH_TOKEN_KEY_PREFIX}:${userId}:${jti}`;
+  private getKey(userId: string, familyId: string): string {
+    return `${REFRESH_TOKEN_KEY_PREFIX}:${userId}:${familyId}`;
   }
 }

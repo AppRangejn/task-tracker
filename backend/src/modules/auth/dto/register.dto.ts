@@ -1,5 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsByteLength,
+  IsEmail,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import {
   NormalizeEmail,
   Trim,
@@ -21,10 +27,16 @@ export class RegisterDto {
     example: 'StrongPass123!',
     minLength: VALIDATION_LIMITS.passwordMin,
     maxLength: VALIDATION_LIMITS.passwordMax,
+    description: `До ${VALIDATION_LIMITS.passwordMaxBytes} байтів у UTF-8 (кирилична літера — 2 байти)`,
   })
   @IsString()
   @MinLength(VALIDATION_LIMITS.passwordMin)
   @MaxLength(VALIDATION_LIMITS.passwordMax)
+  // bcrypt silently truncates at 72 bytes, so a longer password would be
+  // stored shortened; a Cyrillic password reaches that at 36 characters.
+  @IsByteLength(0, VALIDATION_LIMITS.passwordMaxBytes, {
+    message: `password must be at most ${VALIDATION_LIMITS.passwordMaxBytes} bytes long`,
+  })
   password!: string;
 
   @ApiProperty({

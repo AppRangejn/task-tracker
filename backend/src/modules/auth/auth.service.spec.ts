@@ -1,11 +1,16 @@
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { RedisService } from '../../infrastructure/redis/redis.service';
 import { UserResponseDto } from '../users/dto/user-response.dto';
 import { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
+import {
+  USER_LOGGED_OUT,
+  UserLoggedOutEvent,
+} from './events/user-logged-out.event';
 import { TokenService } from './token.service';
 
 const config: Record<string, string> = {
@@ -29,6 +34,7 @@ describe('AuthService', () => {
     >
   >;
   let redis: Map<string, string>;
+  let events: { emit: jest.Mock };
 
   const user = UserResponseDto.fromEntity({
     id: 'user-id',
@@ -68,9 +74,11 @@ describe('AuthService', () => {
       { getOrThrow: (key: string) => config[key] } as unknown as ConfigService,
       redisService as unknown as RedisService,
     );
+    events = { emit: jest.fn() };
     service = new AuthService(
       usersService as unknown as UsersService,
       tokenService,
+      events as unknown as EventEmitter2,
     );
   });
 
@@ -121,43 +129,89 @@ describe('AuthService', () => {
     ).rejects.toThrow(new UnauthorizedException('Invalid email or password'));
   });
 
-  it('rotates refresh tokens and rejects reuse of an old one', async () => {
-    const { refreshToken } = await service.register({
+  const register = () =>
+    service.register({
       email: 'jane@example.com',
       password: 'StrongPass123!',
       name: 'Jane',
     });
 
+  it('rotates refresh tokens and rejects reuse of an old one', async () => {
+    const { refreshToken } = await register();
+
     const rotated = await service.refresh(refreshToken);
     expect(rotated.refreshToken).not.toBe(refreshToken);
+    await expect(service.refresh(rotated.refreshToken)).resolves.toBeDefined();
+  });
+
+  it('revokes the whole token family when an old token is reused', async () => {
+    const { refreshToken } = await register();
+    const rotated = await service.refresh(refreshToken);
 
     await expect(service.refresh(refreshToken)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
-    await expect(service.refresh(rotated.refreshToken)).resolves.toBeDefined();
-  });
-
-  it('rejects a refresh token signed with the access secret', async () => {
-    const forged = await jwtService.signAsync(
-      { sub: 'user-id', email: 'jane@example.com', jti: 'x' },
-      { secret: config['jwt.accessSecret'] },
-    );
-
-    await expect(service.refresh(forged)).rejects.toBeInstanceOf(
+    // The legitimate newer token of the same login is revoked too.
+    await expect(service.refresh(rotated.refreshToken)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
   });
 
-  it('revokes the refresh token on logout', async () => {
-    const { refreshToken } = await service.register({
-      email: 'jane@example.com',
-      password: 'StrongPass123!',
-      name: 'Jane',
-    });
+  it('keeps other logins working when one family is revoked', async () => {
+    const first = await register();
+    const second = await register();
+    const rotated = await service.refresh(first.refreshToken);
+    await expect(service.refresh(first.refreshToken)).rejects.toThrow();
+
+    await expect(service.refresh(rotated.refreshToken)).rejects.toThrow();
+    await expect(service.refresh(second.refreshToken)).resolves.toBeDefined();
+  });
+
+  it('rejects a stored refresh token re-signed with the access secret', async () => {
+    const { refreshToken } = await register();
+    const { sub, email, jti, fid } = jwtService.decode<{
+      sub: string;
+      email: string;
+      jti: string;
+      fid: string;
+    }>(refreshToken);
+    const resign = (secret: string) =>
+      jwtService.signAsync(
+        { sub, email, jti, fid },
+        { secret, algorithm: 'HS256', expiresIn: '7d' },
+      );
+
+    await expect(
+      service.refresh(await resign(config['jwt.accessSecret'])),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    // Control: the same payload signed with the refresh secret is accepted,
+    // so the rejection above is caused by the secret alone.
+    await expect(
+      service.refresh(await resign(config['jwt.refreshSecret'])),
+    ).resolves.toBeDefined();
+  });
+
+  it('revokes the session and disconnects sockets on logout', async () => {
+    const { refreshToken } = await register();
 
     await service.logout(refreshToken);
 
     await expect(service.refresh(refreshToken)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(events.emit).toHaveBeenCalledWith(
+      USER_LOGGED_OUT,
+      new UserLoggedOutEvent('user-id'),
+    );
+  });
+
+  it('revokes the session on logout with an already rotated token', async () => {
+    const { refreshToken } = await register();
+    const rotated = await service.refresh(refreshToken);
+
+    await service.logout(refreshToken);
+
+    await expect(service.refresh(rotated.refreshToken)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
   });

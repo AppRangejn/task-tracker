@@ -1,13 +1,13 @@
 import {
   CallHandler,
   ExecutionContext,
-  HttpException,
   Injectable,
   Logger,
   NestInterceptor,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { Observable, tap } from 'rxjs';
+import { resolveHttpError } from '../filters/http-exception.filter';
 
 @Injectable()
 export class LoggingInterceptor implements NestInterceptor {
@@ -28,8 +28,7 @@ export class LoggingInterceptor implements NestInterceptor {
           );
         },
         error: (error: unknown) => {
-          const status =
-            error instanceof HttpException ? error.getStatus() : 500;
+          const { status } = resolveHttpError(error);
           this.logger.warn(
             `${method} ${originalUrl} ${status} - ${Date.now() - startedAt}ms`,
           );

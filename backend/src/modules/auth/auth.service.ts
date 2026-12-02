@@ -4,6 +4,7 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { BCRYPT_ROUNDS } from '../../common/constants';
@@ -13,6 +14,10 @@ import { UsersService } from '../users/users.service';
 import { AuthResponseDto } from './dto/auth-response.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import {
+  USER_LOGGED_OUT,
+  UserLoggedOutEvent,
+} from './events/user-logged-out.event';
 import { TokenService } from './token.service';
 
 @Injectable()
@@ -26,6 +31,7 @@ export class AuthService {
   constructor(
     private readonly usersService: UsersService,
     private readonly tokenService: TokenService,
+    private readonly events: EventEmitter2,
   ) {}
 
   async register(dto: RegisterDto): Promise<AuthResponseDto> {
@@ -69,8 +75,13 @@ export class AuthService {
     if (!payload) {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
-    if (!(await this.tokenService.consume(payload))) {
-      this.logger.warn(`Reused or revoked refresh token: user ${payload.sub}`);
+    const result = await this.tokenService.consume(payload);
+    if (result !== 'ok') {
+      this.logger.warn(
+        result === 'reused'
+          ? `Refresh token reuse detected, session revoked: user ${payload.sub}`
+          : `Revoked refresh token presented: user ${payload.sub}`,
+      );
       throw new UnauthorizedException('Refresh token revoked or already used');
     }
 
@@ -78,19 +89,23 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException('User no longer exists');
     }
-    return this.authenticate(user);
+    return this.authenticate(user, payload.fid);
   }
 
   async logout(refreshToken: string): Promise<MessageResponseDto> {
     const payload = await this.tokenService.verifyRefresh(refreshToken);
     if (payload) {
       await this.tokenService.revoke(payload);
+      this.events.emit(USER_LOGGED_OUT, new UserLoggedOutEvent(payload.sub));
       this.logger.log(`User logged out: ${payload.sub}`);
     }
     return MessageResponseDto.of('Logged out successfully');
   }
 
-  private async authenticate(user: UserResponseDto) {
-    return AuthResponseDto.from(user, await this.tokenService.issue(user));
+  private async authenticate(user: UserResponseDto, familyId?: string) {
+    return AuthResponseDto.from(
+      user,
+      await this.tokenService.issue(user, familyId),
+    );
   }
 }

@@ -4,10 +4,13 @@ import { JwtService } from '@nestjs/jwt';
 import { Socket } from 'socket.io';
 import { JWT_ALGORITHM, WS_ERRORS } from '../../common/constants';
 import { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
+import { UsersService } from '../users/users.service';
 
 export interface AuthenticatedSocket extends Socket {
   data: {
     user?: JwtPayload;
+    /** Expiry of the access token used for the handshake (epoch seconds). */
+    expiresAt?: number;
     /** projectId → workspaceId of the project rooms joined. */
     projects?: Record<string, string>;
   };
@@ -20,6 +23,7 @@ export class SocketAuthService {
   constructor(
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly usersService: UsersService,
   ) {}
 
   middleware = (
@@ -27,8 +31,9 @@ export class SocketAuthService {
     next: (error?: Error) => void,
   ): void => {
     this.authenticate(socket).then(
-      (user) => {
-        socket.data.user = user;
+      ({ sub, email, exp }) => {
+        socket.data.user = { sub, email };
+        socket.data.expiresAt = exp;
         next();
       },
       () => {
@@ -38,18 +43,22 @@ export class SocketAuthService {
     );
   };
 
-  private async authenticate(socket: Socket): Promise<JwtPayload> {
+  private async authenticate(
+    socket: Socket,
+  ): Promise<JwtPayload & { exp: number }> {
     const token = this.extractToken(socket);
     if (!token) throw new Error(WS_ERRORS.unauthorized);
 
-    const { sub, email } = await this.jwtService.verifyAsync<JwtPayload>(
-      token,
-      {
-        secret: this.configService.getOrThrow<string>('jwt.accessSecret'),
-        algorithms: [JWT_ALGORITHM],
-      },
-    );
-    return { sub, email };
+    const { sub, email, exp } = await this.jwtService.verifyAsync<
+      JwtPayload & { exp: number }
+    >(token, {
+      secret: this.configService.getOrThrow<string>('jwt.accessSecret'),
+      algorithms: [JWT_ALGORITHM],
+    });
+    if (!(await this.usersService.findById(sub))) {
+      throw new Error(WS_ERRORS.unauthorized);
+    }
+    return { sub, email, exp };
   }
 
   private extractToken(socket: Socket): string | null {

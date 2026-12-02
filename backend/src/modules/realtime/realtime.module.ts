@@ -1,18 +1,19 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ProjectsModule } from '../projects/projects.module';
+import { UsersModule } from '../users/users.module';
 import { RealtimeEventsService } from './realtime-events.service';
 import { RealtimeGateway } from './realtime.gateway';
+import { RealtimeListener } from './realtime.listener';
 import { SocketAuthService } from './socket-auth.service';
-import { WorkspaceAccessListener } from './workspace-access.listener';
 
 @Module({
-  imports: [JwtModule.register({}), ProjectsModule],
+  imports: [JwtModule.register({}), ProjectsModule, UsersModule],
   providers: [
     RealtimeGateway,
     RealtimeEventsService,
     SocketAuthService,
-    WorkspaceAccessListener,
+    RealtimeListener,
   ],
   exports: [RealtimeEventsService],
 })

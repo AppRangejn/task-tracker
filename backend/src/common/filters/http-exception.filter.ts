@@ -32,6 +32,39 @@ const isExposedClientError = (
   error.status >= 400 &&
   error.status < 500;
 
+export function resolveHttpError(exception: unknown): {
+  status: number;
+  message: string | string[];
+} {
+  if (exception instanceof HttpException) {
+    const exceptionResponse = exception.getResponse();
+    let message: string | string[] = exception.message;
+    if (typeof exceptionResponse === 'string') {
+      message = exceptionResponse;
+    } else if (
+      typeof exceptionResponse === 'object' &&
+      exceptionResponse !== null &&
+      'message' in exceptionResponse
+    ) {
+      message = (exceptionResponse as { message: string | string[] }).message;
+    }
+    return { status: exception.getStatus(), message };
+  }
+  if (
+    exception instanceof Prisma.PrismaClientKnownRequestError &&
+    PRISMA_ERROR_MAP[exception.code]
+  ) {
+    return PRISMA_ERROR_MAP[exception.code];
+  }
+  if (isExposedClientError(exception)) {
+    return { status: exception.status, message: exception.message };
+  }
+  return {
+    status: HttpStatus.INTERNAL_SERVER_ERROR,
+    message: 'Internal server error',
+  };
+}
+
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
@@ -41,29 +74,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
 
-    let status: number = HttpStatus.INTERNAL_SERVER_ERROR;
-    let message: string | string[] = 'Internal server error';
-
-    if (exception instanceof HttpException) {
-      status = exception.getStatus();
-      const exceptionResponse = exception.getResponse();
-      if (typeof exceptionResponse === 'string') {
-        message = exceptionResponse;
-      } else if (
-        typeof exceptionResponse === 'object' &&
-        exceptionResponse !== null &&
-        'message' in exceptionResponse
-      ) {
-        message = (exceptionResponse as { message: string | string[] }).message;
-      }
-    } else if (
-      exception instanceof Prisma.PrismaClientKnownRequestError &&
-      PRISMA_ERROR_MAP[exception.code]
-    ) {
-      ({ status, message } = PRISMA_ERROR_MAP[exception.code]);
-    } else if (isExposedClientError(exception)) {
-      ({ status, message } = exception);
-    }
+    const { status, message } = resolveHttpError(exception);
 
     if (status >= 500) {
       this.logger.error(

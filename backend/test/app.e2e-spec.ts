@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { randomUUID } from 'crypto';
 import request from 'supertest';
+import type { Application } from 'express';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/configure-app';
@@ -22,9 +23,12 @@ const body = (response: request.Response) =>
 const getRefreshTokenKey = (token: string): string => {
   const payload = JSON.parse(
     Buffer.from(token.split('.')[1], 'base64url').toString('utf8'),
-  ) as { sub: string; jti: string };
-  return `refresh_token:${payload.sub}:${payload.jti}`;
+  ) as { sub: string; fid: string };
+  return `refresh_family:${payload.sub}:${payload.fid}`;
 };
+
+let clientCounter = 0;
+const nextClientIp = () => `198.51.100.${++clientCounter}`;
 
 describe('Task Tracker critical flow (e2e)', () => {
   let app: INestApplication<App>;
@@ -38,6 +42,7 @@ describe('Task Tracker critical flow (e2e)', () => {
   const register = async (email: string, name: string) => {
     const response = await http
       .post('/api/auth/register')
+      .set('X-Forwarded-For', nextClientIp())
       .send({ email, password: 'StrongPass123!', name })
       .expect(201);
     const auth = response.body as AuthResponse;
@@ -52,6 +57,10 @@ describe('Task Tracker critical flow (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     configureApp(app);
+    (app.getHttpAdapter().getInstance() as Application).set(
+      'trust proxy',
+      true,
+    );
     await app.init();
     http = request(app.getHttpServer());
   });
@@ -85,20 +94,38 @@ describe('Task Tracker critical flow (e2e)', () => {
   it('validates input and rejects unauthenticated requests', async () => {
     await http
       .post('/api/auth/register')
+      .set('X-Forwarded-For', nextClientIp())
       .send({ email: 'not-an-email', password: 'short', name: '   ' })
       .expect(400);
     await http.get('/api/workspaces').expect(401);
   });
 
+  it('limits registration attempts per client address', async () => {
+    const ip = nextClientIp();
+    const attempt = () =>
+      http
+        .post('/api/auth/register')
+        .set('X-Forwarded-For', ip)
+        .send({ email: 'not-an-email', password: 'x', name: 'x' });
+
+    for (let i = 0; i < 5; i += 1) await attempt().expect(400);
+    await attempt().expect(429);
+    await http
+      .post('/api/auth/register')
+      .set('X-Forwarded-For', nextClientIp())
+      .send({ email: 'not-an-email', password: 'x', name: 'x' })
+      .expect(400);
+  });
+
   it('register → workspace → project → task → status change → history, with access control', async () => {
     const owner = await register(ownerEmail.toUpperCase(), 'E2E Owner');
-    expect(owner.user.email).toBe(ownerEmail); // normalised to lower case
+    expect(owner.user.email).toBe(ownerEmail); 
     expect(owner.user).not.toHaveProperty('passwordHash');
     const ownerAuth = `Bearer ${owner.accessToken}`;
 
-    // Duplicate e-mail -> 409
     await http
       .post('/api/auth/register')
+      .set('X-Forwarded-For', nextClientIp())
       .send({ email: ownerEmail, password: 'StrongPass123!', name: 'Dup' })
       .expect(409);
 
@@ -117,7 +144,6 @@ describe('Task Tracker critical flow (e2e)', () => {
       .expect(201);
     const projectId = body(project).id as string;
 
-    // Invite a member; inviting them twice -> 409
     const member = await register(memberEmail, 'E2E Member');
     await http
       .post(`/api/workspaces/${workspaceId}/members`)
@@ -130,7 +156,6 @@ describe('Task Tracker critical flow (e2e)', () => {
       .send({ email: memberEmail })
       .expect(409);
 
-    // A member creates a task assigned to themselves
     const memberAuth = `Bearer ${member.accessToken}`;
     const task = await http
       .post(`/api/projects/${projectId}/tasks`)
@@ -142,7 +167,6 @@ describe('Task Tracker critical flow (e2e)', () => {
       expect.objectContaining({ status: 'TODO', priority: 'MEDIUM' }),
     );
 
-    // Non-nullable fields reject null
     await http
       .patch(`/api/tasks/${taskId}`)
       .set('Authorization', memberAuth)
@@ -159,17 +183,16 @@ describe('Task Tracker critical flow (e2e)', () => {
       .get(`/api/tasks/${taskId}`)
       .set('Authorization', ownerAuth)
       .expect(200);
-    expect(body(details).history).toEqual([
-      expect.objectContaining({
-        field: 'status',
-        oldValue: 'TODO',
-        newValue: 'IN_PROGRESS',
-        changedBy: expect.objectContaining({ id: member.user.id }) as unknown,
-      }),
-    ]);
+    const statusChange = expect.objectContaining({
+      field: 'status',
+      oldValue: 'TODO',
+      newValue: 'IN_PROGRESS',
+      changedBy: expect.objectContaining({ id: member.user.id }) as unknown,
+    }) as unknown;
+    expect(body(details).history).toEqual([statusChange]);
+    expect(body(details).statusHistory).toEqual([statusChange]);
     expect(JSON.stringify(details.body)).not.toContain('passwordHash');
 
-    // Filtering + pagination
     const list = await http
       .get(`/api/projects/${projectId}/tasks?status=IN_PROGRESS&limit=5`)
       .set('Authorization', ownerAuth)
@@ -181,7 +204,6 @@ describe('Task Tracker critical flow (e2e)', () => {
       totalPages: 1,
     });
 
-    // Members cannot delete tasks or projects
     await http
       .delete(`/api/tasks/${taskId}`)
       .set('Authorization', memberAuth)
@@ -191,7 +213,6 @@ describe('Task Tracker critical flow (e2e)', () => {
       .set('Authorization', memberAuth)
       .expect(403);
 
-    // Outsiders cannot see anything, nor be assigned
     const outsider = await register(outsiderEmail, 'E2E Outsider');
     const outsiderAuth = `Bearer ${outsider.accessToken}`;
     await http
@@ -208,7 +229,6 @@ describe('Task Tracker critical flow (e2e)', () => {
       .send({ assigneeId: outsider.user.id })
       .expect(400);
 
-    // Removing a member unassigns their tasks
     await http
       .delete(`/api/workspaces/${workspaceId}/members/${member.user.id}`)
       .set('Authorization', ownerAuth)
@@ -218,8 +238,17 @@ describe('Task Tracker critical flow (e2e)', () => {
       .set('Authorization', ownerAuth)
       .expect(200);
     expect(body(afterRemoval).assigneeId).toBeNull();
+    expect(body(afterRemoval).history).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          field: 'assigneeId',
+          oldValue: member.user.id,
+          newValue: null,
+          changedBy: expect.objectContaining({ id: owner.user.id }) as unknown,
+        }),
+      ]),
+    );
 
-    // Unknown ids -> 404
     await http
       .get(`/api/tasks/${randomUUID()}`)
       .set('Authorization', ownerAuth)
@@ -245,6 +274,26 @@ describe('Task Tracker critical flow (e2e)', () => {
       .set('Authorization', auth)
       .send({ title: 'Date', deadline: '2027-02-30' })
       .expect(400);
+    for (const deadline of ['20261215', '2026-W50-2', '2026-349']) {
+      await http
+        .post(`/api/projects/${projectId}/tasks`)
+        .set('Authorization', auth)
+        .send({ title: 'Date', deadline })
+        .expect(400);
+    }
+
+    const depth = 10_000;
+    await http
+      .post('/api/workspaces')
+      .set('Authorization', auth)
+      .set('Content-Type', 'application/json')
+      .send(`{"name":"Deep","extra":${'['.repeat(depth)}${']'.repeat(depth)}}`)
+      .expect(400)
+      .expect(({ body: error }: request.Response) =>
+        expect((error as { message: string }).message).toBe(
+          'Input is nested too deeply',
+        ),
+      );
     await http
       .post('/api/workspaces')
       .set('Authorization', auth)
@@ -272,5 +321,9 @@ describe('Task Tracker critical flow (e2e)', () => {
     refreshTokens.push((refreshed.body as AuthResponse).refreshToken);
 
     await http.post('/api/auth/refresh').send({ refreshToken }).expect(401);
+    await http
+      .post('/api/auth/refresh')
+      .send({ refreshToken: (refreshed.body as AuthResponse).refreshToken })
+      .expect(401);
   });
 });

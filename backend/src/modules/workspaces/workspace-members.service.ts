@@ -10,6 +10,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { MANAGER_ROLES, OWNER_ROLES } from '../../common/constants';
 import { MessageResponseDto } from '../../common/dto/message-response.dto';
 import { WorkspaceRole } from '../../generated/prisma/client';
+import { TaskResponseDto } from '../tasks/dto/task-response.dto';
 import { UsersService } from '../users/users.service';
 import { InviteMemberDto } from './dto/invite-member.dto';
 import { UpdateMemberRoleDto } from './dto/update-member-role.dto';
@@ -18,6 +19,10 @@ import {
   WORKSPACE_ACCESS_REVOKED,
   WorkspaceAccessRevokedEvent,
 } from './events/workspace-access-revoked.event';
+import {
+  TASKS_UNASSIGNED,
+  TasksUnassignedEvent,
+} from './events/tasks-unassigned.event';
 import { WorkspaceAccessService } from './workspace-access.service';
 import { WorkspaceMembersRepository } from './workspace-members.repository';
 
@@ -100,10 +105,22 @@ export class WorkspaceMembersService {
       this.assertCanRemove(actor.role, target.role);
     }
 
-    await this.membersRepository.remove(workspaceId, targetUserId);
-    this.logger.log(
-      `Member removed: user ${targetUserId} from workspace ${workspaceId} by ${actorId}`,
+    const unassigned = await this.membersRepository.remove(
+      workspaceId,
+      targetUserId,
+      actorId,
     );
+    this.logger.log(
+      `Member removed: user ${targetUserId} from workspace ${workspaceId} by ${actorId} (${unassigned.length} tasks unassigned)`,
+    );
+    if (unassigned.length > 0) {
+      this.events.emit(
+        TASKS_UNASSIGNED,
+        new TasksUnassignedEvent(
+          unassigned.map((task) => TaskResponseDto.from(task)),
+        ),
+      );
+    }
     this.events.emit(
       WORKSPACE_ACCESS_REVOKED,
       new WorkspaceAccessRevokedEvent(

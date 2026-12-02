@@ -10,6 +10,7 @@ import {
 } from 'class-validator';
 import { Trim } from '../../../common/transformers/trim.transformer';
 import { IsOptionalNotNull } from '../../../common/validators/is-optional-not-null.decorator';
+import { IsParsableDate } from '../../../common/validators/is-parsable-date.decorator';
 import { TaskPriority, TaskStatus } from '../../../generated/prisma/client';
 import { VALIDATION_LIMITS } from '../../../common/constants';
 
@@ -55,6 +56,7 @@ export class CreateTaskDto {
   })
   @IsOptional()
   @IsDateString({ strict: true })
+  @IsParsableDate()
   deadline?: string | null;
 
   @ApiPropertyOptional({

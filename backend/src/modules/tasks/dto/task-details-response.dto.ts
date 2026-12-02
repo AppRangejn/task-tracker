@@ -20,13 +20,23 @@ export class TaskDetailsResponseDto extends TaskResponseDto {
   @ApiProperty({ type: TaskProjectDto })
   project!: TaskProjectDto;
 
-  @ApiProperty({ type: [TaskHistoryResponseDto] })
+  @ApiProperty({
+    type: [TaskHistoryResponseDto],
+    description: 'Останні зміни всіх полів (новіші першими)',
+  })
   history!: TaskHistoryResponseDto[];
+
+  @ApiProperty({
+    type: [TaskHistoryResponseDto],
+    description: 'Останні зміни статусу (новіші першими)',
+  })
+  statusHistory!: TaskHistoryResponseDto[];
 
   static from(
     task: TaskSource & {
       project: TaskProjectDto;
       history: TaskHistorySource[];
+      statusHistory: TaskHistorySource[];
     },
   ): TaskDetailsResponseDto {
     const { id, workspaceId, name } = task.project;
@@ -34,6 +44,9 @@ export class TaskDetailsResponseDto extends TaskResponseDto {
       ...TaskResponseDto.from(task),
       project: { id, workspaceId, name },
       history: task.history.map((entry) => TaskHistoryResponseDto.from(entry)),
+      statusHistory: task.statusHistory.map((entry) =>
+        TaskHistoryResponseDto.from(entry),
+      ),
     });
   }
 }

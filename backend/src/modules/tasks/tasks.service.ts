@@ -20,6 +20,8 @@ import { TaskAccessService } from './task-access.service';
 import { buildHistoryEntries } from './task-history.builder';
 import { TasksRepository } from './tasks.repository';
 
+const ASSIGNEE_NOT_MEMBER = 'Assignee must be a member of this workspace';
+
 const toDate = (value: string | null | undefined) =>
   value ? new Date(value) : value === null ? null : undefined;
 
@@ -85,11 +87,7 @@ export class TasksService {
   }
 
   async update(taskId: string, userId: string, dto: UpdateTaskDto) {
-    const { task } = await this.taskAccess.findTaskForMember(taskId, userId);
-
-    if (dto.assigneeId) {
-      await this.assertAssignable(task.project.workspaceId, dto.assigneeId);
-    }
+    await this.taskAccess.findTaskForMember(taskId, userId);
 
     const changes = {
       title: dto.title,
@@ -99,17 +97,26 @@ export class TasksService {
       assigneeId: dto.assigneeId,
       deadline: toDate(dto.deadline),
     };
-    const history = buildHistoryEntries(task, changes, userId);
 
-    if (history.length === 0) {
-      return TaskResponseDto.from(
-        await this.tasksRepository.findByIdOrThrow(taskId),
-      );
-    }
-
-    const updated = TaskResponseDto.from(
-      await this.tasksRepository.updateWithHistory(taskId, changes, history),
+    // The diff, the no-op check and the assignee check run against the row
+    // locked inside the transaction, so a concurrent update is not lost.
+    const { task, history } = await this.tasksRepository.updateWithHistory(
+      taskId,
+      async (current, isWorkspaceMember) => {
+        if (dto.assigneeId && !(await isWorkspaceMember(dto.assigneeId))) {
+          throw new BadRequestException(ASSIGNEE_NOT_MEMBER);
+        }
+        return {
+          data: changes,
+          history: buildHistoryEntries(current, changes, userId),
+        };
+      },
     );
+
+    const updated = TaskResponseDto.from(task);
+    if (history.length === 0) {
+      return updated;
+    }
     this.logger.log(
       `Task updated: ${taskId} (${history.map((entry) => entry.field).join(', ')}) by user ${userId}`,
     );
@@ -136,9 +143,7 @@ export class TasksService {
 
   private async assertAssignable(workspaceId: string, assigneeId: string) {
     if (!(await this.workspaceAccess.isMember(workspaceId, assigneeId))) {
-      throw new BadRequestException(
-        'Assignee must be a member of this workspace',
-      );
+      throw new BadRequestException(ASSIGNEE_NOT_MEMBER);
     }
   }
 }

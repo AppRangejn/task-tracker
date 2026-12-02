@@ -1,4 +1,5 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import type { Application } from 'express';
 import { ConfigService } from '@nestjs/config';
 import { IoAdapter } from '@nestjs/platform-socket.io';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -26,11 +27,12 @@ class ConfiguredIoAdapter extends IoAdapter {
   }
 }
 
-/** Shared HTTP/WS setup used by main.ts and the e2e suite. */
 export function configureApp(app: INestApplication): void {
   const configService = app.get(ConfigService);
   const corsOrigin = configService.getOrThrow<string[]>('app.corsOrigin');
 
+  const express = app.getHttpAdapter().getInstance() as Application;
+  express.set('trust proxy', configService.get('app.trustProxy') ?? false);
   app.use(helmet());
   app.enableCors({ origin: corsOrigin, credentials: true });
   app.setGlobalPrefix(API_PREFIX);

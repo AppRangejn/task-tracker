@@ -17,21 +17,15 @@ import { TasksService } from './tasks.service';
 
 type Repo = TasksRepository;
 type FoundTask = NonNullable<Awaited<ReturnType<Repo['findWithWorkspace']>>>;
-/** What create, update and findByIdOrThrow return. */
-type SavedTask = Awaited<ReturnType<Repo['findByIdOrThrow']>>;
+/** What create and update return. */
+type SavedTask = Awaited<ReturnType<Repo['create']>>;
+type UpdatePlan = Parameters<Repo['updateWithHistory']>[1];
 type Member = Awaited<ReturnType<WorkspaceAccessService['assertMember']>>;
 
 describe('TasksService', () => {
   let service: TasksService;
   let tasksRepository: jest.Mocked<
-    Pick<
-      Repo,
-      | 'create'
-      | 'findWithWorkspace'
-      | 'findByIdOrThrow'
-      | 'updateWithHistory'
-      | 'delete'
-    >
+    Pick<Repo, 'create' | 'findWithWorkspace' | 'updateWithHistory' | 'delete'>
   >;
   let projectsService: jest.Mocked<
     Pick<ProjectsService, 'findByIdAndAssertMember'>
@@ -77,7 +71,6 @@ describe('TasksService', () => {
     tasksRepository = {
       create: jest.fn(),
       findWithWorkspace: jest.fn().mockResolvedValue(foundTask),
-      findByIdOrThrow: jest.fn().mockResolvedValue(savedTask),
       updateWithHistory: jest.fn(),
       delete: jest.fn(),
     };
@@ -150,12 +143,31 @@ describe('TasksService', () => {
   });
 
   describe('update', () => {
-    it('records changed fields in history and emits task.updated', async () => {
-      tasksRepository.updateWithHistory.mockResolvedValue({
-        ...savedTask,
-        status: TaskStatus.IN_PROGRESS,
-      });
+    /** Current row inside the transaction (may differ from the access read). */
+    let lockedRow: typeof foundTask;
+    let assigneeIsMember: jest.Mock<Promise<boolean>, [string]>;
+    let plans: Awaited<ReturnType<UpdatePlan>>[];
 
+    beforeEach(() => {
+      lockedRow = foundTask;
+      assigneeIsMember = jest
+        .fn<Promise<boolean>, [string]>()
+        .mockResolvedValue(true);
+      plans = [];
+      tasksRepository.updateWithHistory.mockImplementation(
+        async (_taskId, plan) => {
+          const result = await plan(lockedRow, assigneeIsMember);
+          plans.push(result);
+          const { data, history } = result;
+          return {
+            task: { ...savedTask, ...lockedRow, ...(history.length && data) },
+            history,
+          } as Awaited<ReturnType<Repo['updateWithHistory']>>;
+        },
+      );
+    });
+
+    it('records changed fields in history and emits task.updated', async () => {
       await expect(
         service.update('task-id', 'user-id', {
           status: TaskStatus.IN_PROGRESS,
@@ -163,7 +175,7 @@ describe('TasksService', () => {
         }),
       ).resolves.toMatchObject({ status: TaskStatus.IN_PROGRESS });
 
-      const [, data, history] = tasksRepository.updateWithHistory.mock.calls[0];
+      const [{ data, history }] = plans;
       expect(data).toEqual(
         expect.objectContaining({ status: TaskStatus.IN_PROGRESS }),
       );
@@ -181,15 +193,31 @@ describe('TasksService', () => {
       );
     });
 
-    it('clears nullable fields when null is sent', async () => {
-      tasksRepository.updateWithHistory.mockResolvedValue(savedTask);
+    it('diffs against the row locked in the transaction, not a stale read', async () => {
+      // Another user moved the task to DONE after the access check read TODO.
+      lockedRow = { ...foundTask, status: TaskStatus.DONE };
 
+      await expect(
+        service.update('task-id', 'user-id', { status: TaskStatus.TODO }),
+      ).resolves.toMatchObject({ status: TaskStatus.TODO });
+
+      expect(plans[0].history).toEqual([
+        expect.objectContaining({
+          field: 'status',
+          oldValue: TaskStatus.DONE,
+          newValue: TaskStatus.TODO,
+        }),
+      ]);
+      expect(events.taskUpdated).toHaveBeenCalled();
+    });
+
+    it('clears nullable fields when null is sent', async () => {
       await service.update('task-id', 'user-id', {
         assigneeId: null,
         deadline: null,
       });
 
-      const [, data, history] = tasksRepository.updateWithHistory.mock.calls[0];
+      const [{ data, history }] = plans;
       expect(data).toEqual(
         expect.objectContaining({ assigneeId: null, deadline: null }),
       );
@@ -208,17 +236,26 @@ describe('TasksService', () => {
         ]),
       );
 
-      expect(workspaceAccess.isMember).not.toHaveBeenCalled();
+      expect(assigneeIsMember).not.toHaveBeenCalled();
     });
 
-    it('does not write or emit when nothing changed', async () => {
+    it('rejects an assignee who is not a workspace member with 400', async () => {
+      assigneeIsMember.mockResolvedValue(false);
+
+      await expect(
+        service.update('task-id', 'user-id', { assigneeId: 'outside-user-id' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(assigneeIsMember).toHaveBeenCalledWith('outside-user-id');
+      expect(events.taskUpdated).not.toHaveBeenCalled();
+    });
+
+    it('does not write history or emit when nothing changed', async () => {
       await service.update('task-id', 'user-id', {
         title: 'Initial title',
         status: TaskStatus.TODO,
       });
 
-      expect(tasksRepository.updateWithHistory).not.toHaveBeenCalled();
-      expect(tasksRepository.findByIdOrThrow).toHaveBeenCalledWith('task-id');
+      expect(plans[0].history).toEqual([]);
       expect(events.taskUpdated).not.toHaveBeenCalled();
     });
 

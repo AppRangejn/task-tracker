@@ -1,5 +1,8 @@
 import { registerAs } from '@nestjs/config';
-import { JWT_SECRET_MIN_LENGTH } from '../common/constants';
+import {
+  JWT_PLACEHOLDER_MARKERS,
+  JWT_SECRET_MIN_LENGTH,
+} from '../common/constants';
 
 export default registerAs('jwt', () => {
   const accessSecret = process.env.JWT_ACCESS_SECRET;
@@ -22,6 +25,18 @@ export default registerAs('jwt', () => {
   ) {
     throw new Error(
       `JWT access and refresh secrets must be distinct and at least ${JWT_SECRET_MIN_LENGTH} characters`,
+    );
+  }
+  if (
+    process.env.NODE_ENV === 'production' &&
+    [accessSecret, refreshSecret].some((secret) =>
+      JWT_PLACEHOLDER_MARKERS.some((marker) =>
+        secret.toLowerCase().includes(marker),
+      ),
+    )
+  ) {
+    throw new Error(
+      'JWT secrets still contain an example value; generate real ones (e.g. `openssl rand -hex 32`)',
     );
   }
   const validExpiry = /^\d+(?:\.\d+)?(?:ms|s|m|h|d|w|y)$/;

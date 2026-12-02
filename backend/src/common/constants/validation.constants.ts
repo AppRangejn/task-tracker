@@ -2,6 +2,7 @@ export const VALIDATION_LIMITS = {
   emailMax: 254,
   passwordMin: 8,
   passwordMax: 72,
+  passwordMaxBytes: 72,
   userNameMin: 2,
   userNameMax: 50,
   workspaceNameMin: 2,
@@ -16,3 +17,5 @@ export const VALIDATION_LIMITS = {
   commentMax: 1000,
   searchMax: 100,
 } as const;
+
+export const MAX_INPUT_DEPTH = 32;

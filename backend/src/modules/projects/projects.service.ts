@@ -1,10 +1,15 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { MANAGER_ROLES, OWNER_ROLES } from '../../common/constants';
 import { MessageResponseDto } from '../../common/dto/message-response.dto';
 import { WorkspaceAccessService } from '../workspaces/workspace-access.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { ProjectResponseDto } from './dto/project-response.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
+import {
+  PROJECT_DELETED,
+  ProjectDeletedEvent,
+} from './events/project-deleted.event';
 import { ProjectsRepository } from './projects.repository';
 
 @Injectable()
@@ -14,6 +19,7 @@ export class ProjectsService {
   constructor(
     private readonly projectsRepository: ProjectsRepository,
     private readonly access: WorkspaceAccessService,
+    private readonly events: EventEmitter2,
   ) {}
 
   async create(workspaceId: string, userId: string, dto: CreateProjectDto) {
@@ -59,6 +65,10 @@ export class ProjectsService {
 
     await this.projectsRepository.delete(projectId);
     this.logger.log(`Project deleted: ${projectId} by user ${userId}`);
+    this.events.emit(
+      PROJECT_DELETED,
+      new ProjectDeletedEvent(projectId, project.workspaceId),
+    );
     return MessageResponseDto.of('Project deleted successfully');
   }
 

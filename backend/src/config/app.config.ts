@@ -6,6 +6,7 @@ export default registerAs('app', () => {
   const nodeEnv = process.env.NODE_ENV;
   const corsOrigin = process.env.CORS_ORIGIN;
   const swaggerEnabled = process.env.SWAGGER_ENABLED;
+  const trustProxy = process.env.TRUST_PROXY?.trim();
 
   if (!port || !nodeEnv || !corsOrigin) {
     throw new Error('PORT, NODE_ENV, and CORS_ORIGIN must be defined in .env');
@@ -27,5 +28,14 @@ export default registerAs('app', () => {
     swaggerEnabled: swaggerEnabled
       ? swaggerEnabled === 'true'
       : nodeEnv !== 'production',
+    trustProxy: parseTrustProxy(trustProxy),
   };
 });
+
+
+function parseTrustProxy(value: string | undefined): boolean | number | string {
+  if (!value || value === 'false') return false;
+  if (value === 'true') return true;
+  if (/^\d+$/.test(value)) return Number(value);
+  return value;
+}
