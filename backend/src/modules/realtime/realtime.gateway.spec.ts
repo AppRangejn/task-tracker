@@ -132,3 +132,66 @@ describe('RealtimeGateway.closeProject', () => {
     expect(socket.data.projects).toEqual({ 'p-2': 'ws-1' });
   });
 });
+
+describe('RealtimeGateway session lifetime', () => {
+  const makeGateway = () =>
+    new RealtimeGateway({} as SocketAuthService, {} as ProjectsService);
+  const makeClient = (expiresInSeconds: number) => ({
+    id: 'socket-1',
+    data: {
+      user: { sub: 'user-1', email: 'u@example.com' },
+      expiresAt: Math.floor(Date.now() / 1000) + expiresInSeconds,
+    },
+    join: jest.fn(),
+    emit: jest.fn(),
+    disconnect: jest.fn(),
+  });
+
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('disconnects the socket when its access token expires', async () => {
+    const gateway = makeGateway();
+    const client = makeClient(60);
+    await gateway.handleConnection(client as never);
+
+    jest.advanceTimersByTime(59_000);
+    expect(client.disconnect).not.toHaveBeenCalled();
+
+    jest.advanceTimersByTime(1_000);
+    expect(client.emit).toHaveBeenCalledWith(WS_EVENTS.sessionExpired);
+    expect(client.disconnect).toHaveBeenCalledWith(true);
+  });
+
+  it('cancels the expiry timer when the socket disconnects first', async () => {
+    const gateway = makeGateway();
+    const client = makeClient(60);
+    await gateway.handleConnection(client as never);
+
+    gateway.handleDisconnect(client as never);
+    jest.advanceTimersByTime(120_000);
+
+    expect(client.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('rejects a connection without an authenticated user', async () => {
+    const client = { ...makeClient(60), data: {} };
+
+    await makeGateway().handleConnection(client as never);
+
+    expect(client.disconnect).toHaveBeenCalledWith(true);
+    expect(client.join).not.toHaveBeenCalled();
+  });
+
+  it('disconnects every socket of a user on logout', () => {
+    const gateway = makeGateway();
+    const disconnectSockets = jest.fn();
+    const server = { in: jest.fn(() => ({ disconnectSockets })) };
+    Object.assign(gateway, { server });
+
+    gateway.disconnectUser('user-1');
+
+    expect(server.in).toHaveBeenCalledWith('user:user-1');
+    expect(disconnectSockets).toHaveBeenCalledWith(true);
+  });
+});
