@@ -119,7 +119,7 @@ describe('Task Tracker critical flow (e2e)', () => {
 
   it('register → workspace → project → task → status change → history, with access control', async () => {
     const owner = await register(ownerEmail.toUpperCase(), 'E2E Owner');
-    expect(owner.user.email).toBe(ownerEmail); 
+    expect(owner.user.email).toBe(ownerEmail);
     expect(owner.user).not.toHaveProperty('passwordHash');
     const ownerAuth = `Bearer ${owner.accessToken}`;
 

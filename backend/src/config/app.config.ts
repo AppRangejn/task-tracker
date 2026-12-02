@@ -32,7 +32,6 @@ export default registerAs('app', () => {
   };
 });
 
-
 function parseTrustProxy(value: string | undefined): boolean | number | string {
   if (!value || value === 'false') return false;
   if (value === 'true') return true;

@@ -29,7 +29,6 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString }),
 });
 
-
 async function seed() {
   const passwordHash = await bcrypt.hash('DemoPass123!', BCRYPT_ROUNDS);
 
