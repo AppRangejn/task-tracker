@@ -9,6 +9,9 @@
 ## Запуск
 
 ```bash
+cp .env.example .env
+# впишіть у .env два різні секрети: JWT_ACCESS_SECRET і JWT_REFRESH_SECRET
+openssl rand -hex 32
 docker compose up --build
 ```
 
@@ -20,16 +23,17 @@ docker compose up --build
 | Health-check | http://localhost:4000/api/health |
 
 - Міграції застосовуються автоматично.
-- `.env` не потрібен: усі змінні мають дефолти. Щоб змінити, скопіюйте `.env.example` → `.env`.
+- JWT-секрети обовʼязкові: без них `docker compose` не стартує, а з прикладними значеннями бекенд у production-режимі відмовляється запускатися. Решта змінних має дефолти.
+- API та Swagger слухають лише `127.0.0.1` (`BACKEND_BIND`). Swagger у compose за замовчуванням вимкнений; у `.env.example` він увімкнений для локальної розробки (`SWAGGER_ENABLED=true`).
 - Мають бути вільні порти `5173`, `4000`, `5432`, `6379`.
 
-Демо-дані (коли контейнери запущені):
+Демо-дані (коли контейнери запущені). Бекенд у контейнері працює з `NODE_ENV=production`, тому seed треба дозволити явно; **лише для локального запуску** — пароль демо-акаунтів публічний:
 
 ```bash
-docker compose exec backend npx prisma db seed
+docker compose exec -e SEED_ALLOW_PRODUCTION=true backend npx prisma db seed
 ```
 
-`demo@tasktracker.dev` (OWNER) і `member@tasktracker.dev` (MEMBER), пароль `DemoPass123!`.
+`demo@tasktracker.dev` (OWNER) і `member@tasktracker.dev` (MEMBER), пароль `DemoPass123!`. Повторний запуск нічого не перезаписує: створюються лише відсутні записи.
 Для перевірки realtime відкрийте проєкт двома акаунтами в різних браузерах.
 
 ## Що реалізовано
@@ -63,11 +67,13 @@ docker compose exec backend npx prisma db seed
 - Шари `controller → service → repository`; Prisma лише в repository.
 - Вхідні DTO з `class-validator`; response-DTO повертають тільки дозволені поля, тож `passwordHash` і «сирі» об'єкти БД не потрапляють у відповіді.
 - Глобальний exception filter, єдиний формат помилок: 404 для неіснуючих сутностей, 403 без прав, 409 для дублікатів.
-- Безпека: bcrypt, Helmet, CORS, rate limit (5/хв на вхід і реєстрацію), параметризовані запити Prisma.
+- Безпека: bcrypt (пароль до 72 байтів, як вимагає bcrypt), Helmet, CORS, rate limit (5/хв на вхід і реєстрацію), параметризовані запити Prisma. За reverse proxy потрібен `TRUST_PROXY` (у compose — `uniquelocal`, nginx перезаписує `X-Forwarded-For`), інакше всі клієнти ділили б один ліміт.
+- Refresh-токени одного входу утворюють «сімʼю»: у Redis зберігається лише останній. Повторне використання старого токена відкликає всю сесію; logout працює і зі старим токеном.
 - Логування: кожен HTTP-запит із часом відповіді та ключові дії.
 - Індекси під фільтри дошки `(projectId, status | priority | assigneeId, createdAt)` і під зовнішні ключі.
-- Оновлення задачі та запис історії виконуються в одній транзакції.
-- Realtime: Socket.IO, namespace `/realtime`, JWT під час підключення, кімната на проєкт. Коли користувач втрачає доступ до workspace (видалили, вийшов, workspace видалено), сервер одразу виводить його з кімнат і надсилає `workspace.access_revoked`; клієнт переходить на список з повідомленням.
+- Оновлення задачі та запис історії виконуються в одній транзакції; рядок задачі блокується (`SELECT … FOR UPDATE`), а diff, перевірка «нічого не змінилось» і перевірка виконавця рахуються від заблокованого рядка, тож паралельні зміни не губляться.
+- Видалення учасника знімає його із задач, пише це в історію і розсилає `task.updated`.
+- Realtime: Socket.IO, namespace `/realtime`, JWT під час підключення, кімната на проєкт. Сокет відключається, коли спливає access-токен або користувач виходить; клієнт оновлює токен і підключається знову. Коли користувач втрачає доступ до workspace (видалили, вийшов, workspace видалено), сервер одразу виводить його з кімнат і надсилає `workspace.access_revoked`; при видаленні проєкту — `project.deleted`. Клієнт переходить на список з повідомленням. Помилки `joinProject` мають `code` і `projectId`: «немає доступу» показується лише для `ACCESS_DENIED`, інші помилки повторюються.
 
 ### Frontend (`frontend/`)
 
@@ -92,8 +98,8 @@ docker compose exec backend npx prisma db seed
 
 ## Тести та CI
 
-- **Backend:** unit-тести (`TasksService`, `AuthService`, `CommentsService`, права учасників) і e2e (реєстрація → workspace → проєкт → задача → історія, коди помилок).
-- **Frontend:** Vitest + React Testing Library: Kanban-дошка, форма задачі, фокус у модалках.
+- **Backend:** unit-тести (`TasksService`, `AuthService`, `CommentsService`, права учасників, `RealtimeGateway`) і e2e (реєстрація → workspace → проєкт → задача → історія, коди помилок, rate limit). Кожен запит реєстрації в e2e має власну IP-адресу, тож тести не залежать від ліміту та порядку.
+- **Frontend:** Vitest + React Testing Library: Kanban-дошка, форма задачі, діалог проєкту, кеш колонок, фокус у модалках.
 - **CI** (`.github/workflows/ci.yml`): на push і PR у `main` запускає lint, тести та збірку обох частин (e2e з PostgreSQL і Redis).
 
 ```bash
@@ -119,5 +125,5 @@ cd frontend && cp .env.example .env && npm ci && npm run dev
 - **Realtime ролей немає:** зміна ролі підтягується після повернення на вкладку.
 - **Пагінація offset**, не cursor; для пошуку немає триграмного індексу.
 - **Rate limit** зберігається в пам'яті одного процесу; для кількох інстансів потрібен Redis.
-- **Тести:** не покриті drag & drop, синхронізація кешу та Socket.IO на фронтенді.
+- **Тести:** не покриті drag & drop і Socket.IO на фронтенді.
 - **Не зроблено з бонусів:** Storybook, cursor-пагінація.
