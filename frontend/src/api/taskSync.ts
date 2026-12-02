@@ -1,4 +1,5 @@
 import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
+import { DELETED_TASK_TTL_MS } from '../constants';
 import type { Task } from '../types/task.types';
 import {
   findTask,
@@ -37,9 +38,28 @@ const refetchColumns = (args: ColumnArg[]) =>
     args.map((arg) => columnTag(arg.projectId, arg.status)),
   );
 
+
+const deletedTasks = new Map<string, number>();
+
+const markDeleted = (taskId: string) => {
+  const now = Date.now();
+  for (const [id, deletedAt] of deletedTasks) {
+    if (now - deletedAt > DELETED_TASK_TTL_MS) deletedTasks.delete(id);
+  }
+  deletedTasks.set(taskId, now);
+};
+
+export const isRecentlyDeleted = (taskId: string) => {
+  const deletedAt = deletedTasks.get(taskId);
+  return (
+    deletedAt !== undefined && Date.now() - deletedAt <= DELETED_TASK_TTL_MS
+  );
+};
+
 export const upsertTask =
   (task: Task, isNew: boolean): SyncThunk =>
   (dispatch, getState) => {
+    if (isRecentlyDeleted(task.id)) return;
     const columns = selectColumns(getState(), task.projectId);
     const copies = columns.flatMap(({ data }) =>
       data ? (findTask(data, task.id) ?? []) : [],
@@ -72,6 +92,7 @@ export const upsertTask =
 export const dropTask =
   (projectId: string, taskId: string): SyncThunk =>
   (dispatch, getState) => {
+    markDeleted(taskId);
     const stale: ColumnArg[] = [];
     for (const { arg, data, isLoading } of selectColumns(
       getState(),

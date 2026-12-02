@@ -13,8 +13,15 @@ export function renderWithStore(ui: ReactElement) {
       getDefaultMiddleware().concat(baseApi.middleware),
   });
 
+  const wrap = (element: ReactElement) => (
+    <Provider store={store}>{element}</Provider>
+  );
+  const view = render(wrap(ui));
+
   return {
     user: userEvent.setup(),
-    ...render(<Provider store={store}>{ui}</Provider>),
+    store,
+    ...view,
+    rerender: (element: ReactElement) => view.rerender(wrap(element)),
   };
 }

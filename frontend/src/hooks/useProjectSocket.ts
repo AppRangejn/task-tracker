@@ -7,13 +7,20 @@ import {
   upsertTask,
 } from '../api/taskSync';
 import { allColumnTags, commentsTag, taskTag } from '../api/taskTags';
-import { REALTIME_BATCH_MS, SOCKET_EVENTS } from '../constants';
-import type { RealtimeStatus } from '../types/realtime.types';
+import {
+  REALTIME_BATCH_MS,
+  REALTIME_RETRY_MS,
+  SOCKET_ERROR_CODES,
+  SOCKET_EVENTS,
+} from '../constants';
+import type {
+  RealtimeStatus,
+  SocketErrorPayload,
+} from '../types/realtime.types';
 import type { Task } from '../types/task.types';
 import { useAppDispatch } from './hooks';
 import { useRealtimeSocket } from './useRealtimeSocket';
 
-/** Joins the project room on the session socket and syncs the cache. */
 export function useProjectSocket(
   projectId: string,
   workspaceId: string,
@@ -25,6 +32,7 @@ export function useProjectSocket(
   useEffect(() => {
     if (!socket) return;
     let batchTimer: number | undefined;
+    let retryTimer: number | undefined;
     let staleTags: Parameters<typeof baseApi.util.invalidateTags>[0] = [];
 
     const invalidate = (...tags: typeof staleTags) => {
@@ -37,7 +45,10 @@ export function useProjectSocket(
     };
     const projectsTag = { type: 'Projects', id: workspaceId } as const;
 
-    const join = () => socket.emit(SOCKET_EVENTS.joinProject, { projectId });
+    const join = () => {
+      window.clearTimeout(retryTimer);
+      socket.emit(SOCKET_EVENTS.joinProject, { projectId });
+    };
     const onJoined = (data: { projectId: string }) => {
       if (data.projectId !== projectId) return;
       setStatus('online');
@@ -50,9 +61,19 @@ export function useProjectSocket(
       );
     };
     const onOffline = () => setStatus('offline');
-    const onDenied = () => {
-      setStatus('denied');
-      dispatch(baseApi.util.invalidateTags(['Workspaces']));
+    const onException = (error: SocketErrorPayload) => {
+      if (error.projectId && error.projectId !== projectId) return;
+      if (error.code === SOCKET_ERROR_CODES.accessDenied) {
+        setStatus('denied');
+        dispatch(baseApi.util.invalidateTags(['Workspaces']));
+        return;
+      }
+
+      setStatus('offline');
+      window.clearTimeout(retryTimer);
+      retryTimer = window.setTimeout(() => {
+        if (socket.connected) join();
+      }, REALTIME_RETRY_MS);
     };
     const onSaved = (task: Task, isNew: boolean) => {
       if (task.projectId !== projectId) return;
@@ -80,7 +101,7 @@ export function useProjectSocket(
     socket.on('disconnect', onOffline);
     socket.on('connect_error', onOffline);
     socket.on(SOCKET_EVENTS.joinedProject, onJoined);
-    socket.on(SOCKET_EVENTS.exception, onDenied);
+    socket.on(SOCKET_EVENTS.exception, onException);
     socket.on(SOCKET_EVENTS.taskCreated, onCreated);
     socket.on(SOCKET_EVENTS.taskUpdated, onUpdated);
     socket.on(SOCKET_EVENTS.taskDeleted, onDeleted);
@@ -91,11 +112,12 @@ export function useProjectSocket(
 
     return () => {
       window.clearTimeout(batchTimer);
+      window.clearTimeout(retryTimer);
       socket.off('connect', join);
       socket.off('disconnect', onOffline);
       socket.off('connect_error', onOffline);
       socket.off(SOCKET_EVENTS.joinedProject, onJoined);
-      socket.off(SOCKET_EVENTS.exception, onDenied);
+      socket.off(SOCKET_EVENTS.exception, onException);
       socket.off(SOCKET_EVENTS.taskCreated, onCreated);
       socket.off(SOCKET_EVENTS.taskUpdated, onUpdated);
       socket.off(SOCKET_EVENTS.taskDeleted, onDeleted);

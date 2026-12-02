@@ -24,7 +24,8 @@ export function TaskCard({ task, disabled, onOpen }: Props) {
       {...listeners}
       onClick={() => onOpen(task.id)}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') onOpen(task.id);
+
+        if (event.key === 'Enter' && !isDragging) onOpen(task.id);
         else listeners?.onKeyDown?.(event);
       }}
       data-testid="task-card"

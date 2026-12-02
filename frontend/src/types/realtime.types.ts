@@ -11,13 +11,25 @@ export interface AccessRevokedPayload {
   reason: AccessRevokedReason;
 }
 
+export interface ProjectDeletedPayload {
+  projectId: string;
+  workspaceId: string;
+}
+
+
+export interface SocketErrorPayload {
+  message?: string;
+  code?: string;
+  projectId?: string;
+}
+
 type Events = typeof SOCKET_EVENTS;
 type CommentHandler = (data: { taskId: string }) => void;
 
 export type ServerEvents = {
   [K in Events['joinedProject']]: (data: { projectId: string }) => void;
 } & {
-  [K in Events['exception']]: (error: { message?: string }) => void;
+  [K in Events['exception']]: (error: SocketErrorPayload) => void;
 } & {
   [K in Events['taskCreated' | 'taskUpdated']]: (task: Task) => void;
 } & {
@@ -31,6 +43,8 @@ export type ServerEvents = {
   ]: CommentHandler;
 } & {
   [K in Events['accessRevoked']]: (data: AccessRevokedPayload) => void;
+} & {
+  [K in Events['projectDeleted']]: (data: ProjectDeletedPayload) => void;
 };
 
 export type RealtimeSocket = Socket<ServerEvents, ClientEvents>;

@@ -36,6 +36,7 @@ export interface TaskHistoryItem {
 export interface TaskDetails extends Task {
   project: { id: string; workspaceId: string; name: string };
   history: TaskHistoryItem[];
+  statusHistory: TaskHistoryItem[];
 }
 
 export interface TaskComment {

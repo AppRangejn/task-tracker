@@ -130,10 +130,15 @@ export const workspacesApi = baseApi.injectEndpoints({
           if (isSelf) dispatch(removeFromWorkspaceList(workspaceId));
         } catch {}
       },
+
       invalidatesTags: (_result, error, { workspaceId, isSelf }) =>
         isSelf && !error
           ? [WORKSPACE_LIST]
-          : [membersTag(workspaceId), WORKSPACE_LIST],
+          : [
+              membersTag(workspaceId),
+              WORKSPACE_LIST,
+              ...(error ? [] : (['TaskColumn', 'Task'] as const)),
+            ],
     }),
 
     getProjects: builder.query<Project[], string>({

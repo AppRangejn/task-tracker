@@ -5,6 +5,7 @@ import { SIDEBAR_WIDTH } from '../../constants';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { useModalFocus } from '../../hooks/useModalFocus';
 import { useActiveWorkspace } from '../../hooks/useActiveWorkspace';
+import { useAppSelector } from '../../hooks/hooks';
 import { useWorkspaceAccessWatcher } from '../../hooks/useWorkspaceAccessWatcher';
 import { RealtimeProvider } from '../../realtime/RealtimeProvider';
 import { NoticeSnackbar } from '../common/NoticeSnackbar';
@@ -14,8 +15,10 @@ import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 
 export function MainLayout() {
+
+  const userId = useAppSelector((state) => state.auth.user?.id);
   return (
-    <RealtimeProvider>
+    <RealtimeProvider key={userId}>
       <LayoutShell />
     </RealtimeProvider>
   );

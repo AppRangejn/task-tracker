@@ -2,6 +2,7 @@ export const FIELD_LIMITS = {
   emailMax: 254,
   passwordMin: 8,
   passwordMax: 72,
+  passwordMaxBytes: 72,
   nameMin: 2,
   userNameMax: 50,
   workspaceNameMax: 60,
@@ -13,4 +14,4 @@ export const FIELD_LIMITS = {
 } as const;
 
 export const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/i;

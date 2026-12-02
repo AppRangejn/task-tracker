@@ -15,6 +15,16 @@ export const passwordRule = Yup.string()
   .max(FIELD_LIMITS.passwordMax, maxLength(FIELD_LIMITS.passwordMax))
   .required('Пароль обовʼязковий');
 
+const utf8 = new TextEncoder();
+
+
+export const newPasswordRule = passwordRule.test(
+  'max-bytes',
+  'Пароль задовгий: до 72 байтів (кирилична літера займає 2)',
+  (value) =>
+    !value || utf8.encode(value).length <= FIELD_LIMITS.passwordMaxBytes,
+);
+
 export const nameRule = (max: number, requiredMessage: string) =>
   Yup.string()
     .trim()

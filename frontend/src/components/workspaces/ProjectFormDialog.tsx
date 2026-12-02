@@ -6,6 +6,7 @@ import {
   TextField,
 } from '@mui/material';
 import { useFormik } from 'formik';
+import { useState } from 'react';
 import {
   useCreateProjectMutation,
   useUpdateProjectMutation,
@@ -26,12 +27,21 @@ interface Props {
   onClose: () => void;
 }
 
-const toUpdateBody = (project: Project, values: ProjectFormValues) => {
+const toFormValues = (project?: Project): ProjectFormValues => ({
+  name: project?.name ?? '',
+  description: project?.description ?? '',
+});
+
+
+const toUpdateBody = (
+  initial: ProjectFormValues,
+  values: ProjectFormValues,
+) => {
   const name = values.name.trim();
   const description = values.description.trim();
   return {
-    ...(name !== project.name && { name }),
-    ...(description !== (project.description ?? '') && {
+    ...(name !== initial.name.trim() && { name }),
+    ...(description !== initial.description.trim() && {
       description: description || null,
     }),
   };
@@ -49,15 +59,14 @@ function ProjectForm({ workspaceId, project, onClose }: Omit<Props, 'open'>) {
   const [createProject, createState] = useCreateProjectMutation();
   const [updateProject, updateState] = useUpdateProjectMutation();
 
+  const [initial] = useState(() => toFormValues(project));
+
   const formik = useFormik<ProjectFormValues>({
-    initialValues: {
-      name: project?.name ?? '',
-      description: project?.description ?? '',
-    },
+    initialValues: initial,
     validationSchema: projectSchema,
     onSubmit: async (values) => {
       if (project) {
-        const body = toUpdateBody(project, values);
+        const body = toUpdateBody(initial, values);
         if (Object.keys(body).length === 0) return onClose();
         const result = await updateProject({
           workspaceId,

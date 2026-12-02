@@ -16,26 +16,36 @@ export function ProjectBoardPage() {
     refetch,
   } = useGetProjectsQuery(workspaceId);
   const project = projects?.find((item) => item.id === projectId);
-  const { workspace } = useActiveWorkspace();
-  const isMissing = Boolean(projects && !project && !isFetching);
+
+  const workspacesQuery = useActiveWorkspace();
+  const { workspace, workspaces } = workspacesQuery;
+  const isLoading =
+    !projects || isFetching || !workspaces || workspacesQuery.isFetching;
+  const isMissing = !isLoading && (!project || !workspace);
   useDocumentTitle(
     project
       ? [project.name, workspace?.name].filter(Boolean).join(' · ')
       : isMissing && 'Проєкт не знайдено',
   );
 
-  if (error && !projects) {
+  const loadError =
+    (error && !projects && error) ||
+    (workspacesQuery.error && !workspaces && workspacesQuery.error);
+  if (loadError) {
     return (
       <QueryError
-        error={error}
+        error={loadError}
         fallback="Не вдалося завантажити проєкт"
-        onRetry={() => void refetch()}
+        onRetry={() => {
+          if (!projects) void refetch();
+          if (!workspaces) void workspacesQuery.refetch();
+        }}
       />
     );
   }
 
   if (!project || !workspace) {
-    if (!projects || isFetching) {
+    if (isLoading) {
       return <Skeleton width={280} height={56} aria-busy="true" />;
     }
     return (

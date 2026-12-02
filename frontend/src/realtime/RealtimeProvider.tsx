@@ -41,6 +41,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     const onConnect = () => {
       refreshTried = false;
     };
+
+    const onDisconnect = (reason: string) => {
+      if (reason === 'io server disconnect' && !disposed) socket.connect();
+    };
     const onConnectError = (error: Error) => {
       if (error.message === SOCKET_UNAUTHORIZED_MESSAGE && !refreshTried) {
         refreshTried = true;
@@ -50,6 +54,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
     socket.on('connect', onConnect);
     socket.on('connect_error', onConnectError);
+    socket.on('disconnect', onDisconnect);
     socket.connect();
 
     return () => {
@@ -57,6 +62,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(retryTimer);
       socket.off('connect', onConnect);
       socket.off('connect_error', onConnectError);
+      socket.off('disconnect', onDisconnect);
       socket.disconnect();
     };
   }, [socket]);

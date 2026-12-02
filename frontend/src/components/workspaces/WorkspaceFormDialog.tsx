@@ -6,6 +6,7 @@ import {
   TextField,
 } from '@mui/material';
 import { useFormik } from 'formik';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   useCreateWorkspaceMutation,
@@ -37,13 +38,15 @@ function WorkspaceForm({ workspace, onClose }: Omit<Props, 'open'>) {
   const [createWorkspace, createState] = useCreateWorkspaceMutation();
   const [updateWorkspace, updateState] = useUpdateWorkspaceMutation();
 
+  const [initialName] = useState(workspace?.name ?? '');
+
   const formik = useFormik({
-    initialValues: { name: workspace?.name ?? '' },
+    initialValues: { name: initialName },
     validationSchema: workspaceSchema,
     onSubmit: async (values) => {
       const name = values.name.trim();
       if (workspace) {
-        if (name === workspace.name) return onClose();
+        if (name === initialName.trim()) return onClose();
         const result = await updateWorkspace({
           workspaceId: workspace.id,
           name,

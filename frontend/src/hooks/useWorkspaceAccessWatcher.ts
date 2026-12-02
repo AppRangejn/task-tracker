@@ -1,26 +1,32 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { workspacesApi } from '../api/workspacesApi';
-import { ACCESS_REVOKED_MESSAGES, ROUTES, SOCKET_EVENTS } from '../constants';
-import type { AccessRevokedPayload } from '../types/realtime.types';
+import {
+  ACCESS_REVOKED_MESSAGES,
+  PROJECT_DELETED_MESSAGE,
+  ROUTES,
+  SOCKET_EVENTS,
+  workspacePath,
+} from '../constants';
+import type {
+  AccessRevokedPayload,
+  ProjectDeletedPayload,
+} from '../types/realtime.types';
 import { useAppDispatch } from './hooks';
 import { useRealtimeSocket } from './useRealtimeSocket';
 
-/**
- * Reacts to losing access to a workspace: drops it from the cache and, if the
- * user is inside it, leaves to the workspace list with a notice.
- */
+
 export function useWorkspaceAccessWatcher() {
   const socket = useRealtimeSocket();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const { workspaceId } = useParams();
-  const currentWorkspace = useRef(workspaceId);
+  const { workspaceId, projectId } = useParams();
+  const current = useRef({ workspaceId, projectId });
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    currentWorkspace.current = workspaceId;
-  }, [workspaceId]);
+    current.current = { workspaceId, projectId };
+  }, [workspaceId, projectId]);
 
   useEffect(() => {
     if (!socket) return;
@@ -35,14 +41,36 @@ export function useWorkspaceAccessWatcher() {
           list.filter((workspace) => workspace.id !== revoked),
         ),
       );
-      if (currentWorkspace.current !== revoked) return;
+      if (current.current.workspaceId !== revoked) return;
       setNotice(ACCESS_REVOKED_MESSAGES[reason]);
       void navigate(ROUTES.workspaces, { replace: true });
     };
 
+    const onProjectDeleted = ({
+      projectId: deleted,
+      workspaceId: owner,
+    }: ProjectDeletedPayload) => {
+      dispatch(
+        workspacesApi.util.updateQueryData('getProjects', owner, (list) =>
+          list.filter((project) => project.id !== deleted),
+        ),
+      );
+      dispatch(
+        workspacesApi.util.invalidateTags([
+          { type: 'Projects', id: owner },
+          'Workspaces',
+        ]),
+      );
+      if (current.current.projectId !== deleted) return;
+      setNotice(PROJECT_DELETED_MESSAGE);
+      void navigate(workspacePath(owner), { replace: true });
+    };
+
     socket.on(SOCKET_EVENTS.accessRevoked, onRevoked);
+    socket.on(SOCKET_EVENTS.projectDeleted, onProjectDeleted);
     return () => {
       socket.off(SOCKET_EVENTS.accessRevoked, onRevoked);
+      socket.off(SOCKET_EVENTS.projectDeleted, onProjectDeleted);
     };
   }, [socket, dispatch, navigate]);
 

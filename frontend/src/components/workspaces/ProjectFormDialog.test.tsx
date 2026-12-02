@@ -17,15 +17,20 @@ const project: Project = {
 
 const renderDialog = () => {
   const onClose = vi.fn();
-  const view = renderWithStore(
+  const dialog = (current: Project) => (
     <ProjectFormDialog
       open
       workspaceId="workspace-1"
-      project={project}
+      project={current}
       onClose={onClose}
-    />,
+    />
   );
-  return { ...view, onClose };
+  const view = renderWithStore(dialog(project));
+  return {
+    ...view,
+    onClose,
+    rerenderWith: (current: Project) => view.rerender(dialog(current)),
+  };
 };
 
 describe('ProjectFormDialog (edit)', () => {
@@ -58,5 +63,23 @@ describe('ProjectFormDialog (edit)', () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(request).not.toHaveBeenCalled();
+  });
+
+  it('does not revert a rename made by someone else while the dialog is open', async () => {
+    const request = mockApi(() => project);
+    const { user, onClose, rerenderWith } = renderDialog();
+
+
+    rerenderWith({ ...project, name: 'Platform' });
+    const description = screen.getByRole('textbox', { name: /Опис/ });
+    await user.clear(description);
+    await user.type(description, 'New description');
+    await user.click(screen.getByRole('button', { name: 'Зберегти' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(request.mock.calls[0][0]).toMatchObject({
+      data: { description: 'New description' },
+    });
+    expect(request.mock.calls[0][0].data).not.toHaveProperty('name');
   });
 });

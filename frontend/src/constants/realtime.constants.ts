@@ -21,7 +21,15 @@ export const SOCKET_EVENTS = {
   commentUpdated: 'task.comment_updated',
   commentDeleted: 'task.comment_deleted',
   accessRevoked: 'workspace.access_revoked',
+  projectDeleted: 'project.deleted',
 } as const;
+
+export const SOCKET_ERROR_CODES = {
+  accessDenied: 'ACCESS_DENIED',
+  joinFailed: 'JOIN_FAILED',
+} as const;
+
+export const PROJECT_DELETED_MESSAGE = 'Цей проєкт видалено.';
 
 export const ACCESS_REVOKED_MESSAGES: Record<AccessRevokedReason, string> = {
   removed: 'Вас видалили з цього workspace, доступ до нього закрито.',

@@ -13,6 +13,8 @@ export const TASK_PRIORITIES: readonly TaskPriority[] = [
   'HIGH',
 ];
 
+export const DELETED_TASK_TTL_MS = 5 * 60_000;
+
 export const DEFAULT_TASK_STATUS: TaskStatus = 'TODO';
 export const COMPLETED_TASK_STATUS: TaskStatus = 'DONE';
 export const DEFAULT_TASK_PRIORITY: TaskPriority = 'MEDIUM';

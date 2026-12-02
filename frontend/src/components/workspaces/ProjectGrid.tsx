@@ -27,6 +27,7 @@ export function ProjectGrid({ workspace }: { workspace: Workspace }) {
     refetch,
   } = useGetProjectsQuery(workspace.id);
   const [editing, setEditing] = useState<Project | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
   const [deleteProject, deleteState] = useDeleteProjectMutation();
   const deletion = useConfirmation<Project>({
     action: ({ id }) =>
@@ -73,7 +74,10 @@ export function ProjectGrid({ workspace }: { workspace: Workspace }) {
               project={project}
               onEdit={
                 canManage(workspace.myRole)
-                  ? () => setEditing(project)
+                  ? () => {
+                      setEditing(project);
+                      setEditOpen(true);
+                    }
                   : undefined
               }
               onDelete={
@@ -86,12 +90,13 @@ export function ProjectGrid({ workspace }: { workspace: Workspace }) {
         </Box>
       )}
 
+
       {editing && (
         <ProjectFormDialog
-          open
+          open={editOpen}
           workspaceId={workspace.id}
           project={editing}
-          onClose={() => setEditing(null)}
+          onClose={() => setEditOpen(false)}
         />
       )}
       <ConfirmDialog

@@ -26,15 +26,15 @@ const addToTotal = (data: ColumnData, delta: number) => {
 };
 
 export function removeTask(data: ColumnData, taskId: string): void {
+  let removed = false;
   for (const page of data.pages) {
-    const index = page.items.findIndex((item) => item.id === taskId);
-    if (index !== -1) {
-      page.items.splice(index, 1);
-      addToTotal(data, -1);
-      return;
-    }
+    const before = page.items.length;
+    page.items = page.items.filter((item) => item.id !== taskId);
+    removed ||= page.items.length !== before;
   }
+  if (removed) addToTotal(data, -1);
 }
+
 
 export function insertTask(data: ColumnData, task: Task): void {
   removeTask(data, task.id);
@@ -45,7 +45,14 @@ export function insertTask(data: ColumnData, task: Task): void {
     const index = page.items.findIndex((item) => comesBefore(task, item));
     page.items.splice(index, 0, task);
   } else {
-    data.pages.at(-1)?.items.push(task);
+    const last = data.pages.at(-1);
+    if (
+      last &&
+      !hasUnloadedPages(data) &&
+      last.items.length < last.meta.limit
+    ) {
+      last.items.push(task);
+    }
   }
   addToTotal(data, 1);
   trimPages(data, task.id);
