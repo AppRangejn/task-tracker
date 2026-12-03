@@ -26,10 +26,18 @@ export function CommentItem({ comment, isOwn, onDelete }: Props) {
     <Box component="li" sx={{ listStyle: 'none' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-          <Typography variant="subtitle2" component="span">
+          <Typography
+            variant="subtitle2"
+            component="span"
+            sx={{ display: 'block', overflowWrap: 'anywhere' }}
+          >
             {comment.author.name}
-          </Typography>{' '}
-          <Typography variant="caption" color="text.secondary">
+          </Typography>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: 'block', whiteSpace: 'nowrap' }}
+          >
             {formatDateTime(comment.createdAt)}
             {comment.updatedAt !== comment.createdAt && ' (змінено)'}
           </Typography>

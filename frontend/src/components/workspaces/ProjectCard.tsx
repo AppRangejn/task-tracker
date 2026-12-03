@@ -28,7 +28,18 @@ export function ProjectCard({ project, onEdit, onDelete }: Props) {
         sx={{ height: '100%', minHeight: PROJECT_CARD_HEIGHT }}
       >
         <CardContent sx={{ overflowWrap: 'anywhere' }}>
-          <Typography variant="h6" component="h2" sx={{ pr: 10 }}>
+          <Typography
+            variant="h6"
+            component="h2"
+            title={project.name}
+            sx={{
+              pr: (onEdit ? 5 : 0) + (onDelete ? 5 : 0),
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+            }}
+          >
             {project.name}
           </Typography>
           <Typography

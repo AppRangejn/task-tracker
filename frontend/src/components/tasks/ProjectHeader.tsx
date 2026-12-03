@@ -24,19 +24,21 @@ export function ProjectHeader({ project, realtime, onEdit }: Props) {
         <Typography variant="h4" component="h1">
           {project.name}
         </Typography>
-        <Chip
-          size="small"
-          variant="outlined"
-          role="status"
-          {...REALTIME_STATUS_VIEW[realtime]}
-        />
-        {onEdit && (
-          <Tooltip title="Редагувати проєкт">
-            <IconButton aria-label="Редагувати проєкт" onClick={onEdit}>
-              <EditIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        )}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Chip
+            size="small"
+            variant="outlined"
+            role="status"
+            {...REALTIME_STATUS_VIEW[realtime]}
+          />
+          {onEdit && (
+            <Tooltip title="Редагувати проєкт">
+              <IconButton aria-label="Редагувати проєкт" onClick={onEdit}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+        </Box>
       </Box>
       {project.description && (
         <Typography color="text.secondary">{project.description}</Typography>
