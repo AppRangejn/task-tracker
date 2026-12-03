@@ -5,6 +5,7 @@ export const ROUTES = {
   workspaces: '/workspaces',
   workspace: '/workspaces/:workspaceId',
   project: '/workspaces/:workspaceId/projects/:projectId',
+  invitation: '/invitations/:token',
 } as const;
 
 export const workspacePath = (workspaceId: string) =>
@@ -18,4 +19,5 @@ export const SEARCH_PARAMS = {
   assigneeId: 'assigneeId',
   priority: 'priority',
   task: 'task',
+  search: 'q',
 } as const;

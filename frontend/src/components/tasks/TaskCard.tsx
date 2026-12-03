@@ -1,5 +1,7 @@
-import { useDraggable } from '@dnd-kit/core';
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { Card } from '@mui/material';
+import type { DragData } from '../../hooks/useTaskDragAndDrop';
 import type { Task } from '../../types/task.types';
 import { TaskCardView } from './TaskCardView';
 
@@ -10,9 +12,16 @@ interface Props {
 }
 
 export function TaskCard({ task, disabled, onOpen }: Props) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
     id: task.id,
-    data: { task },
+    data: { type: 'task', task } satisfies DragData,
     disabled,
   });
 
@@ -29,6 +38,7 @@ export function TaskCard({ task, disabled, onOpen }: Props) {
         else listeners?.onKeyDown?.(event);
       }}
       data-testid="task-card"
+      style={{ transform: CSS.Translate.toString(transform), transition }}
       sx={{
         flexShrink: 0,
         cursor: disabled ? 'progress' : 'grab',

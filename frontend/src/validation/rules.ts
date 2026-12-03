@@ -17,7 +17,6 @@ export const passwordRule = Yup.string()
 
 const utf8 = new TextEncoder();
 
-
 export const newPasswordRule = passwordRule.test(
   'max-bytes',
   'Пароль задовгий: до 72 байтів (кирилична літера займає 2)',

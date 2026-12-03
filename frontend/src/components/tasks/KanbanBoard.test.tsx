@@ -55,7 +55,7 @@ describe('KanbanBoard', () => {
     }
     await screen.findAllByText('Задач немає');
     expect(request.mock.calls.map(([config]) => config.params)).toEqual(
-      TASK_STATUSES.map((status) => ({ status, page: 1, limit: 20 })),
+      TASK_STATUSES.map((status) => ({ status, limit: 20 })),
     );
   });
 
@@ -120,15 +120,18 @@ describe('KanbanBoard', () => {
     expect(onCreate).toHaveBeenCalledWith('DONE');
   });
 
-  it('loads the next page of a column', async () => {
-    mockApi(({ params }) => {
-      const { status, page } = params as { status: TaskStatus; page: number };
+  it('loads the next page of a column by cursor', async () => {
+    const request = mockApi(({ params }) => {
+      const { status, cursor } = params as {
+        status: TaskStatus;
+        cursor?: string;
+      };
       if (status !== 'TODO') return makePage([]);
-      return makePage([page === 1 ? todo : makeTask({ title: 'Older one' })], {
-        page,
-        total: 2,
-        totalPages: 2,
-      });
+      return cursor
+        ? makePage([makeTask({ id: 'older', title: 'Older one' })], {
+            total: 2,
+          })
+        : makePage([todo], { total: 2, nextCursor: 'after-todo' });
     });
     const { user } = renderBoard();
 
@@ -138,6 +141,9 @@ describe('KanbanBoard', () => {
 
     expect(await screen.findByText('Older one')).toBeInTheDocument();
     expect(screen.getByText('Design the API')).toBeInTheDocument();
+    expect(request.mock.calls.map(([config]) => config.params)).toContainEqual(
+      expect.objectContaining({ status: 'TODO', cursor: 'after-todo' }),
+    );
     expect(
       screen.queryByRole('button', { name: 'Показати ще' }),
     ).not.toBeInTheDocument();

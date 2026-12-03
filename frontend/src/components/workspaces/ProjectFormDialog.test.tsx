@@ -69,7 +69,6 @@ describe('ProjectFormDialog (edit)', () => {
     const request = mockApi(() => project);
     const { user, onClose, rerenderWith } = renderDialog();
 
-
     rerenderWith({ ...project, name: 'Platform' });
     const description = screen.getByRole('textbox', { name: /Опис/ });
     await user.clear(description);

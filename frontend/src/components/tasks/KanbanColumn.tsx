@@ -1,4 +1,8 @@
-import { useDroppable } from '@dnd-kit/core';
+import { useDndContext, useDroppable } from '@dnd-kit/core';
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
 import { Box, Button, Paper, Skeleton, Typography } from '@mui/material';
 import {
   KANBAN_COLUMN_MIN_HEIGHT,
@@ -6,6 +10,7 @@ import {
   TASK_SKELETON_HEIGHT,
 } from '../../constants';
 import { useColumnTasks } from '../../hooks/useColumnTasks';
+import type { DragData } from '../../hooks/useTaskDragAndDrop';
 import type { TaskFilters, TaskStatus } from '../../types/task.types';
 import { QueryError } from '../common/QueryError';
 import { ColumnHeader } from './ColumnHeader';
@@ -28,9 +33,20 @@ export function KanbanColumn({
   onOpen,
   onCreate,
 }: Props) {
-  const { setNodeRef, isOver } = useDroppable({ id: status });
+  const { setNodeRef, isOver: isOverColumn } = useDroppable({
+    id: status,
+    data: { type: 'column', status } satisfies DragData,
+  });
+  const { over } = useDndContext();
+  const overData = over?.data.current as DragData | undefined;
+
+  const isOver =
+    isOverColumn ||
+    (overData?.type === 'task' && overData.task.status === status);
   const column = useColumnTasks({ projectId, status, ...filters });
-  const filtered = Boolean(filters.assigneeId || filters.priority);
+  const filtered = Boolean(
+    filters.assigneeId || filters.priority || filters.search,
+  );
 
   return (
     <Paper
@@ -85,14 +101,20 @@ export function KanbanColumn({
         </Typography>
       )}
 
-      {column.tasks.map((task) => (
-        <TaskCard
-          key={task.id}
-          task={task}
-          disabled={movingIds.has(task.id)}
-          onOpen={onOpen}
-        />
-      ))}
+      <SortableContext
+        id={status}
+        items={column.tasks.map((task) => task.id)}
+        strategy={verticalListSortingStrategy}
+      >
+        {column.tasks.map((task) => (
+          <TaskCard
+            key={task.id}
+            task={task}
+            disabled={movingIds.has(task.id)}
+            onOpen={onOpen}
+          />
+        ))}
+      </SortableContext>
 
       {column.hasNextPage && (
         <Button

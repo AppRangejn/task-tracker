@@ -7,6 +7,7 @@ import {
 import { MainLayout } from '../components/layout/MainLayout';
 import { ROUTES } from '../constants';
 import { useAppSelector } from '../hooks/hooks';
+import { InvitationPage } from '../pages/InvitationPage';
 import { LoginPage } from '../pages/LoginPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { ProjectBoardPage } from '../pages/ProjectBoardPage';
@@ -34,13 +35,14 @@ export function AppRoutes() {
   return useRoutes([
     { path: ROUTES.root, element: isAuth ? toHome : toLogin },
     { path: ROUTES.login, element: isAuth ? afterLogin : <LoginPage /> },
-    { path: ROUTES.register, element: isAuth ? toHome : <RegisterPage /> },
+    { path: ROUTES.register, element: isAuth ? afterLogin : <RegisterPage /> },
     {
       element: isAuth ? <MainLayout /> : toLogin,
       children: [
         { path: ROUTES.workspaces, element: <WorkspacesPage /> },
         { path: ROUTES.workspace, element: <WorkspacesPage /> },
         { path: ROUTES.project, element: <ProjectBoardPage /> },
+        { path: ROUTES.invitation, element: <InvitationPage /> },
         { path: '*', element: <NotFoundPage /> },
       ],
     },

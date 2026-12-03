@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  FIELD_LIMITS,
   SEARCH_PARAMS,
   TASK_PRIORITIES,
   TASK_STATUSES,
@@ -8,9 +9,18 @@ import {
 } from '../constants';
 import type { TaskFilters, TaskStatus } from '../types/task.types';
 
-export type FilterKey = 'status' | 'assigneeId' | 'priority';
+export type FilterKey = 'status' | 'assigneeId' | 'priority' | 'search';
 
-const FILTER_KEYS: readonly FilterKey[] = ['status', 'assigneeId', 'priority'];
+const FILTER_KEYS: readonly FilterKey[] = [
+  'status',
+  'assigneeId',
+  'priority',
+  'search',
+];
+
+
+const searchOrUndefined = (value: string | null) =>
+  value?.trim().slice(0, FIELD_LIMITS.searchMax) || undefined;
 
 const oneOf = <T extends string>(options: readonly T[], value: string | null) =>
   options.find((option) => option === value);
@@ -28,6 +38,7 @@ export function useTaskSearchParams() {
   const filters: TaskFilters = {
     assigneeId: uuidOrNull(params.get(SEARCH_PARAMS.assigneeId)) ?? undefined,
     priority: oneOf(TASK_PRIORITIES, params.get(SEARCH_PARAMS.priority)),
+    search: searchOrUndefined(params.get(SEARCH_PARAMS.search)),
   };
   const taskId = uuidOrNull(params.get(SEARCH_PARAMS.task));
 

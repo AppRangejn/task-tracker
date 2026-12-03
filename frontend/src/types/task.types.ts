@@ -16,6 +16,7 @@ export interface Task {
   priority: TaskPriority;
   assigneeId: string | null;
   deadline: string | null;
+  position: number;
   createdAt: string;
   updatedAt: string;
   assignee: TaskUser | null;
@@ -35,8 +36,16 @@ export interface TaskHistoryItem {
 
 export interface TaskDetails extends Task {
   project: { id: string; workspaceId: string; name: string };
-  history: TaskHistoryItem[];
-  statusHistory: TaskHistoryItem[];
+}
+
+export interface CursorPageMeta {
+  limit: number;
+  nextCursor: string | null;
+}
+
+export interface TaskHistoryPage {
+  items: TaskHistoryItem[];
+  meta: CursorPageMeta;
 }
 
 export interface TaskComment {
@@ -51,12 +60,13 @@ export interface TaskComment {
 
 export interface PaginatedTasks {
   items: Task[];
-  meta: { total: number; page: number; limit: number; totalPages: number };
+  meta: CursorPageMeta & { total: number };
 }
 
 export interface TaskFilters {
   assigneeId?: string;
   priority?: TaskPriority;
+  search?: string;
 }
 
 export interface CreateTaskBody {

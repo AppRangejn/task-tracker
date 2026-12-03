@@ -6,16 +6,21 @@ import type {
   TaskStatus,
   UpdateTaskBody,
 } from '../types/task.types';
-import { matchesFilters, insertTask, removeTask } from './taskCache';
-import { taskQueries } from './taskQueries';
 import {
-  dropTask,
-  patchColumn,
-  refillAfterMove,
-  selectColumns,
-  upsertTask,
-} from './taskSync';
-import { allColumnTags, columnTag, commentsTag, taskTag } from './taskTags';
+  insertTask,
+  matchesFilters,
+  positionBetween,
+  removeTask,
+} from './taskCache';
+import { taskQueries } from './taskQueries';
+import { dropTask, patchColumn, selectColumns, upsertTask } from './taskSync';
+import {
+  allColumnTags,
+  columnTag,
+  commentsTag,
+  historyTag,
+  taskTag,
+} from './taskTags';
 
 const projectsTag = (workspaceId: string) =>
   ({ type: 'Projects', id: workspaceId }) as const;
@@ -55,27 +60,39 @@ export const tasksApi = taskQueries.injectEndpoints({
       },
       invalidatesTags: (_result, error, { task }) => [
         taskTag(task.id),
+        historyTag(task.id),
         ...(error ? allColumnTags(task.projectId) : []),
       ],
     }),
 
-    moveTask: builder.mutation<Task, { task: Task; status: TaskStatus }>({
-      query: ({ task, status }) => ({
-        url: API_ENDPOINTS.task(task.id),
+
+    moveTask: builder.mutation<
+      Task,
+      { task: Task; status: TaskStatus; above?: Task; below?: Task }
+    >({
+      query: ({ task, status, above }) => ({
+        url: API_ENDPOINTS.taskPosition(task.id),
         method: 'PATCH',
-        data: { status },
+        data: { status, afterTaskId: above?.id ?? null },
       }),
-      async onQueryStarted({ task, status }, lifecycle) {
+      async onQueryStarted({ task, status, above, below }, lifecycle) {
         const { dispatch, queryFulfilled } = lifecycle;
-        const moved: Task = { ...task, status };
+        const moved: Task = {
+          ...task,
+          status,
+          position: positionBetween(above, below),
+        };
         const patches = selectColumns(lifecycle.getState(), task.projectId)
           .map(({ arg }) => arg)
           .filter((arg) => arg.status === task.status || arg.status === status)
           .map((arg) =>
             dispatch(
               patchColumn(arg, (draft) => {
-                if (arg.status === task.status) removeTask(draft, task.id);
-                else if (matchesFilters(moved, arg)) insertTask(draft, moved);
+                if (arg.status === status && matchesFilters(moved, arg)) {
+                  insertTask(draft, moved);
+                } else {
+                  removeTask(draft, task.id);
+                }
               }),
             ),
           );
@@ -83,13 +100,13 @@ export const tasksApi = taskQueries.injectEndpoints({
         try {
           const { data } = await queryFulfilled;
           dispatch(upsertTask(data, false));
-          dispatch(refillAfterMove(task));
         } catch {
           for (const patch of patches) patch.undo();
         }
       },
       invalidatesTags: (_result, error, { task, status }) => [
         taskTag(task.id),
+        historyTag(task.id),
         ...(error
           ? [
               columnTag(task.projectId, task.status),
@@ -162,6 +179,7 @@ export const tasksApi = taskQueries.injectEndpoints({
 export const {
   useGetColumnTasksInfiniteQuery,
   useGetTaskQuery,
+  useGetTaskHistoryInfiniteQuery,
   useGetCommentsQuery,
   useCreateTaskMutation,
   useUpdateTaskMutation,

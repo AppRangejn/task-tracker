@@ -4,9 +4,8 @@ import type {
   LoginRequest,
   RegisterRequest,
 } from '../types/auth';
-import { tokenStorage } from '../utils/tokenStorage';
 import { baseApi } from './baseApi';
-import { httpClient, withAuthLock } from './httpClient';
+import { postWithRefreshCookie, withAuthLock } from './httpClient';
 import { AUTH_ENDPOINTS } from '../constants';
 
 export const authApi = baseApi.injectEndpoints({
@@ -40,11 +39,8 @@ export const authApi = baseApi.injectEndpoints({
     logoutUser: builder.mutation<null, void>({
       queryFn: (_arg, { dispatch }) =>
         withAuthLock(async () => {
-          const refreshToken = tokenStorage.get();
           try {
-            if (refreshToken) {
-              await httpClient.post(AUTH_ENDPOINTS.logout, { refreshToken });
-            }
+            await postWithRefreshCookie(AUTH_ENDPOINTS.logout);
           } catch {
           } finally {
             dispatch(logout());

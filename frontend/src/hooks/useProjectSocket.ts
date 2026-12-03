@@ -2,11 +2,17 @@ import { useEffect, useState } from 'react';
 import { baseApi } from '../api/baseApi';
 import {
   dropTask,
+  reloadColumn,
   selectHasDetailsVersion,
   selectTaskColumnTags,
   upsertTask,
 } from '../api/taskSync';
-import { allColumnTags, commentsTag, taskTag } from '../api/taskTags';
+import {
+  allColumnTags,
+  commentsTag,
+  historyTag,
+  taskTag,
+} from '../api/taskTags';
 import {
   REALTIME_BATCH_MS,
   REALTIME_RETRY_MS,
@@ -17,7 +23,7 @@ import type {
   RealtimeStatus,
   SocketErrorPayload,
 } from '../types/realtime.types';
-import type { Task } from '../types/task.types';
+import type { Task, TaskStatus } from '../types/task.types';
 import { useAppDispatch } from './hooks';
 import { useRealtimeSocket } from './useRealtimeSocket';
 
@@ -56,6 +62,7 @@ export function useProjectSocket(
         baseApi.util.invalidateTags([
           ...allColumnTags(projectId),
           'Task',
+          'TaskHistory',
           'Comments',
         ]),
       );
@@ -80,7 +87,7 @@ export function useProjectSocket(
       dispatch(upsertTask(task, isNew));
       if (isNew) invalidate(projectsTag);
       else if (!dispatch(selectHasDetailsVersion(task))) {
-        invalidate(taskTag(task.id));
+        invalidate(taskTag(task.id), historyTag(task.id));
       }
     };
     const onCreated = (task: Task) => onSaved(task, true);
@@ -89,6 +96,11 @@ export function useProjectSocket(
       if (data.projectId !== projectId) return;
       dispatch(dropTask(projectId, data.id));
       invalidate(taskTag(data.id), projectsTag);
+    };
+    const onReordered = (data: { projectId: string; status: TaskStatus }) => {
+      if (data.projectId === projectId) {
+        dispatch(reloadColumn(projectId, data.status));
+      }
     };
     const onComment = ({ taskId }: { taskId: string }) => {
       invalidate(
@@ -105,6 +117,7 @@ export function useProjectSocket(
     socket.on(SOCKET_EVENTS.taskCreated, onCreated);
     socket.on(SOCKET_EVENTS.taskUpdated, onUpdated);
     socket.on(SOCKET_EVENTS.taskDeleted, onDeleted);
+    socket.on(SOCKET_EVENTS.tasksReordered, onReordered);
     socket.on(SOCKET_EVENTS.commentAdded, onComment);
     socket.on(SOCKET_EVENTS.commentUpdated, onComment);
     socket.on(SOCKET_EVENTS.commentDeleted, onComment);
@@ -121,6 +134,7 @@ export function useProjectSocket(
       socket.off(SOCKET_EVENTS.taskCreated, onCreated);
       socket.off(SOCKET_EVENTS.taskUpdated, onUpdated);
       socket.off(SOCKET_EVENTS.taskDeleted, onDeleted);
+      socket.off(SOCKET_EVENTS.tasksReordered, onReordered);
       socket.off(SOCKET_EVENTS.commentAdded, onComment);
       socket.off(SOCKET_EVENTS.commentUpdated, onComment);
       socket.off(SOCKET_EVENTS.commentDeleted, onComment);

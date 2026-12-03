@@ -15,7 +15,6 @@ import type {
 import { useAppDispatch } from './hooks';
 import { useRealtimeSocket } from './useRealtimeSocket';
 
-
 export function useWorkspaceAccessWatcher() {
   const socket = useRealtimeSocket();
   const dispatch = useAppDispatch();
@@ -66,11 +65,35 @@ export function useWorkspaceAccessWatcher() {
       void navigate(workspacePath(owner), { replace: true });
     };
 
+
+    const onMembersChanged = ({
+      workspaceId: changed,
+    }: {
+      workspaceId: string;
+    }) =>
+      dispatch(
+        workspacesApi.util.invalidateTags([
+          { type: 'Workspaces', id: 'LIST' },
+          { type: 'WorkspaceMembers', id: changed },
+          { type: 'Invitations', id: changed },
+        ]),
+      );
+    const onInvitationsChanged = () =>
+      dispatch(
+        workspacesApi.util.invalidateTags([
+          { type: 'MyInvitations', id: 'LIST' },
+        ]),
+      );
+
     socket.on(SOCKET_EVENTS.accessRevoked, onRevoked);
     socket.on(SOCKET_EVENTS.projectDeleted, onProjectDeleted);
+    socket.on(SOCKET_EVENTS.membersChanged, onMembersChanged);
+    socket.on(SOCKET_EVENTS.invitationsChanged, onInvitationsChanged);
     return () => {
       socket.off(SOCKET_EVENTS.accessRevoked, onRevoked);
       socket.off(SOCKET_EVENTS.projectDeleted, onProjectDeleted);
+      socket.off(SOCKET_EVENTS.membersChanged, onMembersChanged);
+      socket.off(SOCKET_EVENTS.invitationsChanged, onInvitationsChanged);
     };
   }, [socket, dispatch, navigate]);
 

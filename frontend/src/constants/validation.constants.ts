@@ -11,6 +11,7 @@ export const FIELD_LIMITS = {
   taskTitleMax: 150,
   taskDescriptionMax: 2000,
   commentMax: 1000,
+  searchMax: 100,
 } as const;
 
 export const UUID_PATTERN =

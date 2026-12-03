@@ -1,9 +1,11 @@
 import {
+  closestCenter,
   DndContext,
   DragOverlay,
   pointerWithin,
-  rectIntersection,
+  type Collision,
   type CollisionDetection,
+  type DroppableContainer,
 } from '@dnd-kit/core';
 import { Box, Card } from '@mui/material';
 import { SINGLE_COLUMN_MAX_WIDTH } from '../../constants';
@@ -21,9 +23,18 @@ interface Props {
   onCreate: (status: TaskStatus) => void;
 }
 
+const isCard = (collision: Collision) =>
+  (collision.data?.droppableContainer as DroppableContainer | undefined)?.data
+    .current?.type === 'task';
+
+
 const collisionDetection: CollisionDetection = (args) => {
   const underPointer = pointerWithin(args);
-  return underPointer.length > 0 ? underPointer : rectIntersection(args);
+  const cards = underPointer.filter(isCard);
+  if (cards.length > 0) return cards;
+  if (underPointer.length > 0) return underPointer;
+  // Keyboard dragging has no pointer.
+  return closestCenter(args);
 };
 
 export function KanbanBoard({
@@ -33,7 +44,7 @@ export function KanbanBoard({
   onOpen,
   onCreate,
 }: Props) {
-  const drag = useTaskDragAndDrop();
+  const drag = useTaskDragAndDrop(projectId, filters);
 
   return (
     <DndContext

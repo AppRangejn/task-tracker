@@ -10,6 +10,7 @@ import type { FilterKey } from '../../hooks/useTaskSearchParams';
 import type { TaskFilters, TaskStatus } from '../../types/task.types';
 import type { WorkspaceMember } from '../../types/workspace.types';
 import { FilterSelect } from './FilterSelect';
+import { SearchField } from './SearchField';
 
 interface Props {
   status?: TaskStatus;
@@ -28,12 +29,16 @@ export function TaskFilterBar({
   onReset,
   onCreate,
 }: Props) {
-  const { assigneeId = '', priority = '' } = filters;
+  const { assigneeId = '', priority = '', search = '' } = filters;
   const unknownAssignee =
     assigneeId && !members.some((member) => member.userId === assigneeId);
 
   return (
     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
+      <SearchField
+        value={search}
+        onChange={(value) => onChange('search', value)}
+      />
       <FilterSelect
         label="Статус"
         value={status ?? ''}
@@ -70,7 +75,10 @@ export function TaskFilterBar({
           </MenuItem>
         ))}
       </FilterSelect>
-      <Button onClick={onReset} disabled={!status && !assigneeId && !priority}>
+      <Button
+        onClick={onReset}
+        disabled={!status && !assigneeId && !priority && !search}
+      >
         Скинути фільтри
       </Button>
       <Box sx={{ flexGrow: 1 }} />

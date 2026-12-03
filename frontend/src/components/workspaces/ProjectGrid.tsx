@@ -90,7 +90,6 @@ export function ProjectGrid({ workspace }: { workspace: Workspace }) {
         </Box>
       )}
 
-
       {editing && (
         <ProjectFormDialog
           open={editOpen}

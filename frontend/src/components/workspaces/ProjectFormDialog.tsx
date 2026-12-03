@@ -32,7 +32,6 @@ const toFormValues = (project?: Project): ProjectFormValues => ({
   description: project?.description ?? '',
 });
 
-
 const toUpdateBody = (
   initial: ProjectFormValues,
   values: ProjectFormValues,

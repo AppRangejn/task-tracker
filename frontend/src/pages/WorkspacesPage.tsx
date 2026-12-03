@@ -6,6 +6,7 @@ import { EmptyState } from '../components/common/EmptyState';
 import { QueryError } from '../components/common/QueryError';
 import { WorkspaceFormDialog } from '../components/workspaces/WorkspaceFormDialog';
 import { ProjectGrid } from '../components/workspaces/ProjectGrid';
+import { MyInvitations } from '../components/workspaces/MyInvitations';
 import { WorkspaceHeader } from '../components/workspaces/WorkspaceHeader';
 import { useActiveWorkspace } from '../hooks/useActiveWorkspace';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -47,6 +48,7 @@ export function WorkspacesPage() {
     }
     return (
       <>
+        <MyInvitations />
         <EmptyState
           title="У вас ще немає workspace"
           description="Створіть перший, щоб додавати проєкти та запрошувати команду."
@@ -91,6 +93,7 @@ export function WorkspacesPage() {
 
   return (
     <Box key={workspace.id}>
+      <MyInvitations />
       <WorkspaceHeader workspace={workspace} />
       <ProjectGrid workspace={workspace} />
     </Box>

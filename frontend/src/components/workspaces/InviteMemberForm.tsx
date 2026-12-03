@@ -1,6 +1,7 @@
-import { Box, Button, MenuItem, TextField } from '@mui/material';
+import { Alert, Box, Button, MenuItem, TextField } from '@mui/material';
+import { useState } from 'react';
 import { useFormik } from 'formik';
-import { useAddWorkspaceMemberMutation } from '../../api/workspacesApi';
+import { useInviteMemberMutation } from '../../api/workspacesApi';
 import type { WorkspaceRole } from '../../types/workspace.types';
 import { isOwner } from '../../utils/permissions';
 import {
@@ -17,18 +18,23 @@ interface Props {
 }
 
 export function InviteMemberForm({ workspaceId, myRole }: Props) {
-  const [addMember, { error, reset }] = useAddWorkspaceMemberMutation();
+  const [inviteMember, { error, reset }] = useInviteMemberMutation();
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   const formik = useFormik<InviteMemberFormValues>({
     initialValues: { email: '', role: WORKSPACE_ROLES.member },
     validationSchema: inviteMemberSchema,
     onSubmit: async ({ email, role }, helpers) => {
-      const result = await addMember({
+      setSentTo(null);
+      const result = await inviteMember({
         workspaceId,
         email: email.trim(),
         role,
       });
-      if (result.data) helpers.resetForm();
+      if (result.data) {
+        setSentTo(result.data.email);
+        helpers.resetForm();
+      }
     },
   });
 
@@ -39,16 +45,26 @@ export function InviteMemberForm({ workspaceId, myRole }: Props) {
       onSubmit={formik.handleSubmit}
       onChange={() => {
         if (error) reset();
+        setSentTo(null);
       }}
       sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}
     >
-      <FormError error={error} fallback={'Не вдалося додати учасника'} />
+      <FormError error={error} fallback="Не вдалося надіслати запрошення" />
+      {sentTo && (
+        <Alert severity="success" onClose={() => setSentTo(null)}>
+          Запрошення надіслано на {sentTo}. Посилання дійсне 7 днів.
+        </Alert>
+      )}
       <TextField
         fullWidth
         size="small"
         type="email"
-        label="Email зареєстрованого користувача"
+        label="Email"
         {...fieldProps(formik, 'email')}
+        helperText={
+          fieldProps(formik, 'email').helperText ??
+          'Можна запросити й того, хто ще не зареєстрований'
+        }
       />
       <Box sx={{ display: 'flex', gap: 1 }}>
         <TextField
@@ -72,7 +88,7 @@ export function InviteMemberForm({ workspaceId, myRole }: Props) {
           loading={formik.isSubmitting}
           sx={{ flexGrow: 1 }}
         >
-          Додати
+          Запросити
         </Button>
       </Box>
     </Box>

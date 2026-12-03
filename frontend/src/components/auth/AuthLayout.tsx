@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { Box, Button, Container, Link, Paper, Typography } from '@mui/material';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { FormError } from '../common/FormError';
 
 interface Props {
@@ -24,6 +24,8 @@ export function AuthLayout({
   footer,
   children,
 }: Props) {
+
+  const state: unknown = useLocation().state;
   return (
     <Container maxWidth="xs">
       <Box sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center' }}>
@@ -50,7 +52,7 @@ export function AuthLayout({
             </Button>
             <Typography variant="body2" align="center">
               {footer.text}{' '}
-              <Link component={RouterLink} to={footer.to}>
+              <Link component={RouterLink} to={footer.to} state={state}>
                 {footer.linkLabel}
               </Link>
             </Typography>

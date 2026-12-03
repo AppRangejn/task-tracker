@@ -10,6 +10,7 @@ export const makeTask = (overrides: Partial<Task> = {}): Task => ({
   priority: 'MEDIUM',
   assigneeId: null,
   deadline: null,
+  position: 1024,
   createdAt: '2026-01-01T10:00:00.000Z',
   updatedAt: '2026-01-01T10:00:00.000Z',
   assignee: null,
@@ -24,9 +25,8 @@ export const makePage = (
   items,
   meta: {
     total: items.length,
-    page: 1,
     limit: 20,
-    totalPages: 1,
+    nextCursor: null,
     ...meta,
   },
 });

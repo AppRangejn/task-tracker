@@ -1,7 +1,10 @@
 import { API_ENDPOINTS, WORKSPACE_ROLES } from '../constants';
 import type {
+  AcceptedInvitation,
   AssignableRole,
   CreatedWorkspace,
+  Invitation,
+  MyInvitation,
   Project,
   Workspace,
   WorkspaceDetails,
@@ -12,6 +15,8 @@ import { baseApi } from './baseApi';
 const WORKSPACE_LIST = { type: 'Workspaces', id: 'LIST' } as const;
 const membersTag = (id: string) => ({ type: 'WorkspaceMembers', id }) as const;
 const projectsTag = (id: string) => ({ type: 'Projects', id }) as const;
+const invitationsTag = (id: string) => ({ type: 'Invitations', id }) as const;
+const MY_INVITATIONS = { type: 'MyInvitations', id: 'LIST' } as const;
 
 export const workspacesApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -83,19 +88,71 @@ export const workspacesApi = baseApi.injectEndpoints({
       providesTags: (_result, _error, workspaceId) => [membersTag(workspaceId)],
     }),
 
-    addWorkspaceMember: builder.mutation<
-      WorkspaceMember,
+    inviteMember: builder.mutation<
+      Invitation,
       { workspaceId: string; email: string; role: AssignableRole }
     >({
       query: ({ workspaceId, ...data }) => ({
-        url: API_ENDPOINTS.members(workspaceId),
+        url: API_ENDPOINTS.workspaceInvitations(workspaceId),
         method: 'POST',
         data,
       }),
-      invalidatesTags: (_result, _error, { workspaceId }) => [
-        membersTag(workspaceId),
-        WORKSPACE_LIST,
+      invalidatesTags: (_result, error, { workspaceId }) =>
+        error ? [] : [invitationsTag(workspaceId)],
+    }),
+
+    getWorkspaceInvitations: builder.query<Invitation[], string>({
+      query: (workspaceId) => ({
+        url: API_ENDPOINTS.workspaceInvitations(workspaceId),
+      }),
+      providesTags: (_result, _error, workspaceId) => [
+        invitationsTag(workspaceId),
       ],
+    }),
+
+    revokeInvitation: builder.mutation<
+      { message: string },
+      { workspaceId: string; invitationId: string }
+    >({
+      query: ({ workspaceId, invitationId }) => ({
+        url: API_ENDPOINTS.workspaceInvitation(workspaceId, invitationId),
+        method: 'DELETE',
+      }),
+      invalidatesTags: (_result, _error, { workspaceId }) => [
+        invitationsTag(workspaceId),
+      ],
+    }),
+
+    getMyInvitations: builder.query<MyInvitation[], void>({
+      query: () => ({ url: API_ENDPOINTS.myInvitations }),
+      providesTags: [MY_INVITATIONS],
+    }),
+
+    acceptInvitation: builder.mutation<AcceptedInvitation, string>({
+      query: (invitationId) => ({
+        url: API_ENDPOINTS.acceptInvitation(invitationId),
+        method: 'POST',
+      }),
+      invalidatesTags: (_result, error) =>
+        error ? [MY_INVITATIONS] : [MY_INVITATIONS, WORKSPACE_LIST],
+    }),
+
+    acceptInvitationByToken: builder.mutation<AcceptedInvitation, string>({
+      query: (token) => ({
+        url: API_ENDPOINTS.acceptInvitationByToken,
+        method: 'POST',
+        data: { token },
+      }),
+      invalidatesTags: (_result, error) =>
+        error ? [] : [MY_INVITATIONS, WORKSPACE_LIST],
+    }),
+
+    declineInvitation: builder.mutation<{ message: string }, string>({
+      query: (invitationId) => ({
+        url: API_ENDPOINTS.invitation(invitationId),
+        method: 'DELETE',
+      }),
+      invalidatesTags: [MY_INVITATIONS],
     }),
 
     updateMemberRole: builder.mutation<
@@ -213,7 +270,13 @@ export const {
   useUpdateWorkspaceMutation,
   useDeleteWorkspaceMutation,
   useGetWorkspaceMembersQuery,
-  useAddWorkspaceMemberMutation,
+  useInviteMemberMutation,
+  useGetWorkspaceInvitationsQuery,
+  useRevokeInvitationMutation,
+  useGetMyInvitationsQuery,
+  useAcceptInvitationMutation,
+  useAcceptInvitationByTokenMutation,
+  useDeclineInvitationMutation,
   useUpdateMemberRoleMutation,
   useRemoveWorkspaceMemberMutation,
   useGetProjectsQuery,

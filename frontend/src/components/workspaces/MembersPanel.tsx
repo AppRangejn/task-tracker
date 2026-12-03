@@ -23,6 +23,7 @@ import { FormError } from '../common/FormError';
 import { QueryError } from '../common/QueryError';
 import { InviteMemberForm } from './InviteMemberForm';
 import { MemberListItem } from './MemberListItem';
+import { PendingInvitations } from './PendingInvitations';
 
 interface Props {
   workspace: Workspace;
@@ -78,6 +79,7 @@ export function MembersPanel({ workspace, onClose }: Props) {
             workspaceId={workspace.id}
             myRole={workspace.myRole}
           />
+          <PendingInvitations workspaceId={workspace.id} />
           <Divider />
         </>
       )}

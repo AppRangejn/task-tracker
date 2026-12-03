@@ -1,6 +1,6 @@
 import type { Socket } from 'socket.io-client';
 import type { SOCKET_EVENTS } from '../constants';
-import type { Task } from './task.types';
+import type { Task, TaskStatus } from './task.types';
 
 export type RealtimeStatus = 'connecting' | 'online' | 'offline' | 'denied';
 
@@ -15,7 +15,6 @@ export interface ProjectDeletedPayload {
   projectId: string;
   workspaceId: string;
 }
-
 
 export interface SocketErrorPayload {
   message?: string;
@@ -45,6 +44,15 @@ export type ServerEvents = {
   [K in Events['accessRevoked']]: (data: AccessRevokedPayload) => void;
 } & {
   [K in Events['projectDeleted']]: (data: ProjectDeletedPayload) => void;
+} & {
+  [K in Events['tasksReordered']]: (data: {
+    projectId: string;
+    status: TaskStatus;
+  }) => void;
+} & {
+  [K in Events['membersChanged']]: (data: { workspaceId: string }) => void;
+} & {
+  [K in Events['invitationsChanged']]: () => void;
 };
 
 export type RealtimeSocket = Socket<ServerEvents, ClientEvents>;

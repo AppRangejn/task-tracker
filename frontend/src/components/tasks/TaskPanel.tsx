@@ -75,7 +75,7 @@ export function TaskPanel({
               <Divider />
               <CommentsSection task={task} />
               <Divider />
-              <StatusHistory history={task.statusHistory} />
+              <StatusHistory taskId={task.id} />
             </>
           )}
         </>

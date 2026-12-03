@@ -15,7 +15,6 @@ import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 
 export function MainLayout() {
-
   const userId = useAppSelector((state) => state.auth.user?.id);
   return (
     <RealtimeProvider key={userId}>

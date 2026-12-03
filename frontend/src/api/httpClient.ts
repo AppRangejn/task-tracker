@@ -7,10 +7,10 @@ import {
   type AuthState,
 } from '../store/slices/authSlice';
 import type { AuthResponse } from '../types/auth';
-import { tokenStorage } from '../utils/tokenStorage';
 import {
   AUTH_ENDPOINTS,
   AUTH_LOCK_NAME,
+  CSRF_HEADER,
   REQUEST_TIMEOUT_MS,
 } from '../constants';
 
@@ -38,38 +38,32 @@ function getStore(): AuthStore {
   return authStore;
 }
 
-const baseConfig = { baseURL: env.apiUrl, timeout: REQUEST_TIMEOUT_MS };
+
+const baseConfig = {
+  baseURL: env.apiUrl,
+  timeout: REQUEST_TIMEOUT_MS,
+  withCredentials: true,
+};
 
 export const httpClient = axios.create(baseConfig);
 const refreshClient = axios.create(baseConfig);
 
 const NO_REFRESH_URLS: readonly string[] = Object.values(AUTH_ENDPOINTS);
 
-async function rotateTokens(): Promise<string> {
-  const refreshToken = tokenStorage.get();
-  if (!refreshToken) {
-    getStore().dispatch(logout());
-    throw new Error('No refresh token');
-  }
 
+export const postWithRefreshCookie = <T>(url: string) =>
+  refreshClient.post<T>(url, undefined, { headers: { [CSRF_HEADER]: '1' } });
+
+async function rotateTokens(): Promise<string> {
   try {
-    const { data } = await refreshClient.post<AuthResponse>(
+    const { data } = await postWithRefreshCookie<AuthResponse>(
       AUTH_ENDPOINTS.refresh,
-      {
-        refreshToken,
-      },
     );
-    if (tokenStorage.get() !== refreshToken) {
-      throw new Error('Session changed during token refresh');
-    }
     getStore().dispatch(setCredentials(data));
     return data.accessToken;
   } catch (error) {
     const status = isAxiosError(error) ? error.response?.status : undefined;
-    if (
-      (status === 400 || status === 401) &&
-      tokenStorage.get() === refreshToken
-    ) {
+    if (status === 400 || status === 401) {
       getStore().dispatch(logout());
     }
     throw error;

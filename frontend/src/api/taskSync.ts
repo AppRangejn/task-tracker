@@ -38,7 +38,6 @@ const refetchColumns = (args: ColumnArg[]) =>
     args.map((arg) => columnTag(arg.projectId, arg.status)),
   );
 
-
 const deletedTasks = new Map<string, number>();
 
 const markDeleted = (taskId: string) => {
@@ -71,19 +70,13 @@ export const upsertTask =
       if (isLoading) stale.push(arg);
       if (!data) continue;
 
-      const contains = findTask(data, task.id) !== undefined;
       if (arg.status === task.status && matchesFilters(task, arg)) {
         dispatch(patchColumn(arg, (draft) => insertTask(draft, task)));
-      } else {
-        if (contains) {
-          dispatch(patchColumn(arg, (draft) => removeTask(draft, task.id)));
-        }
-        if (
-          hasUnloadedPages(data) &&
-          (contains || (!isNew && !copies.length))
-        ) {
-          stale.push(arg);
-        }
+      } else if (findTask(data, task.id)) {
+        dispatch(patchColumn(arg, (draft) => removeTask(draft, task.id)));
+      } else if (!isNew && !copies.length && hasUnloadedPages(data)) {
+
+        stale.push(arg);
       }
     }
     if (stale.length > 0) dispatch(refetchColumns(stale));
@@ -100,23 +93,18 @@ export const dropTask =
     )) {
       if (isLoading) stale.push(arg);
       if (!data) continue;
-      dispatch(patchColumn(arg, (draft) => removeTask(draft, taskId)));
-      if (hasUnloadedPages(data)) stale.push(arg);
+      if (findTask(data, taskId)) {
+        dispatch(patchColumn(arg, (draft) => removeTask(draft, taskId)));
+      } else if (hasUnloadedPages(data)) {
+        stale.push(arg);
+      }
     }
     if (stale.length > 0) dispatch(refetchColumns(stale));
   };
 
-export const refillAfterMove =
-  (before: Task): SyncThunk =>
-  (dispatch, getState) => {
-    const partial = selectColumns(getState(), before.projectId)
-      .filter(
-        ({ arg, data }) =>
-          arg.status === before.status && data && hasUnloadedPages(data),
-      )
-      .map(({ arg }) => arg);
-    if (partial.length > 0) dispatch(refetchColumns(partial));
-  };
+
+export const reloadColumn = (projectId: string, status: Task['status']) =>
+  refetchColumns([{ projectId, status }]);
 
 export const selectTaskColumnTags =
   (

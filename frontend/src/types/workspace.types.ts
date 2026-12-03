@@ -39,3 +39,22 @@ export interface Project {
   updatedAt: string;
   _count: { tasks: number };
 }
+
+export interface Invitation {
+  id: string;
+  workspaceId: string;
+  email: string;
+  role: AssignableRole;
+  expiresAt: string;
+  createdAt: string;
+  invitedBy: { id: string; name: string; email: string };
+}
+
+export interface MyInvitation extends Invitation {
+  workspace: { id: string; name: string };
+}
+
+export interface AcceptedInvitation {
+  workspace: { id: string; name: string };
+  role: WorkspaceRole;
+}

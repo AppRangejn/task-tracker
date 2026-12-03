@@ -12,3 +12,6 @@ export const taskTag = (taskId: string) =>
 
 export const commentsTag = (taskId: string) =>
   ({ type: 'Comments', id: taskId }) as const;
+
+export const historyTag = (taskId: string) =>
+  ({ type: 'TaskHistory', id: taskId }) as const;
