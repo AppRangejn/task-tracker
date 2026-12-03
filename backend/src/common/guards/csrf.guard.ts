@@ -7,7 +7,6 @@ import {
 import type { Request } from 'express';
 import { CSRF_HEADER } from '../constants';
 
-
 @Injectable()
 export class CsrfGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {

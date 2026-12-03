@@ -13,7 +13,6 @@ export default registerAs('mail', () => {
   }
 
   return {
-
     smtp: host
       ? {
           host,

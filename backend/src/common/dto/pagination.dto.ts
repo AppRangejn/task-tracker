@@ -11,7 +11,6 @@ import {
 } from 'class-validator';
 import { PAGINATION } from '../constants';
 
-
 export class CursorPaginationQueryDto {
   @ApiPropertyOptional({
     description: 'meta.nextCursor попередньої сторінки; без нього — перша',

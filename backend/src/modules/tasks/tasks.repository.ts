@@ -25,7 +25,6 @@ export interface TaskUpdatePlan {
   history: HistoryEntry[];
 }
 
-
 export interface TaskUpdateContext {
   isWorkspaceMember(userId: string): Promise<boolean>;
 
@@ -44,13 +43,11 @@ export const taskInclude = {
 
 type Tx = Prisma.TransactionClient;
 
-
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, '\\$&');
 
 @Injectable()
 export class TasksRepository {
   constructor(private readonly prisma: PrismaService) {}
-
 
   async create(data: {
     projectId: string;
@@ -71,7 +68,6 @@ export class TasksRepository {
       }),
     );
   }
-
 
   async findPage(projectId: string, filter: TaskFilterDto) {
     const { cursor, limit, status, priority, assigneeId, search } = filter;
@@ -138,7 +134,6 @@ export class TasksRepository {
     });
   }
 
-
   async findHistoryPage(taskId: string, query: TaskHistoryQueryDto) {
     const { cursor, limit, field } = query;
     const before = cursor ? decodeCursor<string>(cursor, 'string') : null;
@@ -172,7 +167,6 @@ export class TasksRepository {
         : null;
     return { items, nextCursor };
   }
-
 
   async updateWithHistory(
     taskId: string,

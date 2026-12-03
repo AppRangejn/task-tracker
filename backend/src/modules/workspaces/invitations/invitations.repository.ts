@@ -9,7 +9,6 @@ const withInviter = { invitedBy: { select: userSummarySelect } } as const;
 export class InvitationsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-
   async upsert(data: {
     workspaceId: string;
     email: string;
@@ -63,7 +62,6 @@ export class InvitationsRepository {
   async delete(id: string) {
     await this.prisma.invitation.deleteMany({ where: { id } });
   }
-
 
   async accept(
     invitation: { id: string; workspaceId: string; role: WorkspaceRole },

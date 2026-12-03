@@ -12,6 +12,5 @@ export const ASSIGNABLE_ROLES: WorkspaceRole[] = [
   WorkspaceRole.MEMBER,
 ];
 
-
 export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const INVITATION_TOKEN_BYTES = 32;

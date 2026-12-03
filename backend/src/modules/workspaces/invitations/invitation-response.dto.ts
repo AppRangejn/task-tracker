@@ -56,7 +56,6 @@ export class InvitationResponseDto {
   }
 }
 
-
 export class MyInvitationResponseDto extends InvitationResponseDto {
   @ApiProperty({ type: InvitationWorkspaceDto })
   workspace!: InvitationWorkspaceDto;

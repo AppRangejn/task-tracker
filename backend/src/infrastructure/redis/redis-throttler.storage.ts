@@ -3,7 +3,6 @@ import type { ThrottlerStorageRecord } from '@nestjs/throttler/dist/throttler-st
 import { THROTTLE_KEY_PREFIX } from '../../common/constants';
 import { RedisService } from './redis.service';
 
-
 const INCREMENT_SCRIPT = `
 local blockTtl = redis.call('PTTL', KEYS[2])
 if blockTtl > 0 then

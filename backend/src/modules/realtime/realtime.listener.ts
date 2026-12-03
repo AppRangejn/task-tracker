@@ -26,7 +26,6 @@ import {
 import { RealtimeEventsService } from './realtime-events.service';
 import { RealtimeGateway } from './realtime.gateway';
 
-
 @Injectable()
 export class RealtimeListener {
   constructor(

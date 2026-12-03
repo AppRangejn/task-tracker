@@ -197,7 +197,7 @@ describe('TasksService', () => {
       await expect(
         service.update('task-id', 'user-id', {
           status: TaskStatus.IN_PROGRESS,
-          priority: TaskPriority.LOW, 
+          priority: TaskPriority.LOW,
         }),
       ).resolves.toMatchObject({ status: TaskStatus.IN_PROGRESS });
 
@@ -220,7 +220,6 @@ describe('TasksService', () => {
     });
 
     it('diffs against the row locked in the transaction, not a stale read', async () => {
-
       lockedRow = { ...foundTask, status: TaskStatus.DONE };
 
       await expect(

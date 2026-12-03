@@ -1,11 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
 
-
 export type CursorKey = [number | string, string];
 
 export const encodeCursor = (key: CursorKey): string =>
   Buffer.from(JSON.stringify(key)).toString('base64url');
-
 
 export function decodeCursor<T extends number | string>(
   cursor: string,
@@ -26,7 +24,7 @@ export function decodeCursor<T extends number | string>(
       return value as [T, string];
     }
   } catch {
-
+    // invalid cursor
   }
   throw new BadRequestException('Invalid cursor');
 }

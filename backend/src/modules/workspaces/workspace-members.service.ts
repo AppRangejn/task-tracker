@@ -102,7 +102,6 @@ export class WorkspaceMembersService {
     return MessageResponseDto.of('Member removed successfully');
   }
 
- 
   private async notifyMembers(workspaceId: string) {
     const userIds = await this.membersRepository.findUserIds(workspaceId);
     this.events.emit(

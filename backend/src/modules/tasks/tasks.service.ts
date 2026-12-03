@@ -122,7 +122,6 @@ export class TasksService {
       deadline: toDate(dto.deadline),
     };
 
- 
     const result = await this.tasksRepository.updateWithHistory(
       taskId,
       async (current, context) => {
@@ -149,7 +148,6 @@ export class TasksService {
     );
     return this.publishUpdate(result, userId);
   }
-
 
   async move(taskId: string, userId: string, dto: MoveTaskDto) {
     await this.taskAccess.findTaskForMember(taskId, userId);

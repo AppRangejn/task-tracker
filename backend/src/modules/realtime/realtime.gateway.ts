@@ -33,7 +33,6 @@ import { JoinProjectDto } from './dto/join-project.dto';
 import { SocketAuthService } from './socket-auth.service';
 import type { AuthenticatedSocket } from './socket-auth.service';
 
-
 const wsError = (
   code: (typeof WS_ERROR_CODES)[keyof typeof WS_ERROR_CODES],
   message: string,
@@ -116,7 +115,6 @@ export class RealtimeGateway
       [projectId]: workspaceId,
     };
 
-
     try {
       await this.assertCanJoin(projectId, userId);
     } catch (error) {
@@ -143,7 +141,6 @@ export class RealtimeGateway
     };
   }
 
-
   async revokeWorkspaceAccess(
     workspaceId: string,
     userIds: string[],
@@ -166,7 +163,6 @@ export class RealtimeGateway
     );
   }
 
-  
   async closeProject(projectId: string, workspaceId: string) {
     const room = projectRoom(projectId);
     this.server
@@ -185,7 +181,6 @@ export class RealtimeGateway
       .to(userIds.map((userId) => userRoom(userId)))
       .emit(event, payload);
   }
-
 
   disconnectUser(userId: string) {
     this.server.in(userRoom(userId)).disconnectSockets(true);
@@ -218,7 +213,6 @@ export class RealtimeGateway
     timer.unref();
     this.expiryTimers.set(client.id, timer);
   }
-
 
   private async assertCanJoin(projectId: string, userId: string) {
     try {

@@ -19,7 +19,6 @@ export class TokenService {
     private readonly redisService: RedisService,
   ) {}
 
-
   async issue(
     user: { id: string; email: string },
     familyId: string = randomUUID(),
@@ -62,7 +61,6 @@ export class TokenService {
       return null;
     }
   }
-
 
   async consume({
     sub,

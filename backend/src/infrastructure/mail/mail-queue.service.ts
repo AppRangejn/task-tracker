@@ -10,7 +10,6 @@ import { MAIL_JOB_OPTIONS } from '../../common/constants';
 import { MailSender } from './mail.sender';
 import { MAIL_QUEUE, type MailMessage } from './mail.types';
 
-
 @Injectable()
 export class MailQueueService implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(MailQueueService.name);

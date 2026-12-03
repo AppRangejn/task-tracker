@@ -11,7 +11,6 @@ interface SmtpConfig {
   secure: boolean;
 }
 
-
 @Injectable()
 export class MailSender {
   private readonly logger = new Logger(MailSender.name);

@@ -59,7 +59,6 @@ export class InvitationsService {
     this.appUrl = configService.getOrThrow<string>('mail.appUrl');
   }
 
-
   async invite(workspaceId: string, actorId: string, dto: InviteMemberDto) {
     const actor = await this.access.assertRole(
       workspaceId,
@@ -146,7 +145,6 @@ export class InvitationsService {
     );
   }
 
-
   async acceptMine(invitationId: string, userId: string) {
     const user = await this.usersService.findByIdOrThrow(userId);
     const invitation = await this.invitations.findById(invitationId);
@@ -155,7 +153,6 @@ export class InvitationsService {
     }
     return this.accept(invitation, userId);
   }
-
 
   async acceptByToken(token: string, userId: string) {
     const invitation = await this.invitations.findByTokenHash(hashToken(token));
