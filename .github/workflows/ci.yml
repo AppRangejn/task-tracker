@@ -37,6 +37,7 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: npm run build-storybook
 
   backend:
     name: Backend (lint, unit, e2e, build)
