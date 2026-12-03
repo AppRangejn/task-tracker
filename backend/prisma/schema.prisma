@@ -38,6 +38,7 @@ model User {
   assignedTasks Task[]            @relation("TaskAssignee")
   comments      TaskComment[]
   taskChanges   TaskHistory[]
+  invitations   Invitation[]
 
   @@map("users")
 }
@@ -48,8 +49,9 @@ model Workspace {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  members  WorkspaceMember[]
-  projects Project[]
+  members     WorkspaceMember[]
+  projects    Project[]
+  invitations Invitation[]
 
   @@map("workspaces")
 }
@@ -92,6 +94,9 @@ model Task {
   priority    TaskPriority @default(MEDIUM)
   assigneeId  String?
   deadline    DateTime?
+  /// Order inside a status column (ascending). Gaps let a card be placed
+  /// between two others without renumbering the column.
+  position    Float        @default(0)
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -100,13 +105,16 @@ model Task {
   comments TaskComment[]
   history  TaskHistory[]
 
-  // List queries always filter by projectId and sort by createdAt DESC;
-  // each composite index serves one of the supported filters.
-  @@index([projectId, createdAt])
-  @@index([projectId, status, createdAt])
-  @@index([projectId, priority, createdAt])
-  @@index([projectId, assigneeId, createdAt])
+  // The board reads one status column at a time, ordered by position
+  // (keyset pagination on position, id); one index per supported filter.
+  @@index([projectId, status, position, id])
+  @@index([projectId, status, assigneeId, position])
+  @@index([projectId, status, priority, position])
+  @@index([projectId, position])
   @@index([assigneeId])
+  // Trigram indexes serve the case-insensitive substring search (ILIKE).
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "tasks_title_trgm_idx")
+  @@index([description(ops: raw("gin_trgm_ops"))], type: Gin, map: "tasks_description_trgm_idx")
   @@map("tasks")
 }
 
@@ -141,4 +149,25 @@ model TaskHistory {
   @@index([taskId, createdAt])
   @@index([changedById])
   @@map("task_history")
+}
+/// Pending invitation to a workspace, by email. Deleted once accepted.
+model Invitation {
+  id          String        @id @default(uuid())
+  workspaceId String
+  email       String
+  role        WorkspaceRole @default(MEMBER)
+  /// SHA-256 of the token sent in the email link; the token is never stored.
+  tokenHash   String        @unique
+  invitedById String
+  expiresAt   DateTime
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  invitedBy User      @relation(fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, email])
+  @@index([email])
+  @@index([invitedById])
+  @@map("invitations")
 }

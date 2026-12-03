@@ -27,7 +27,10 @@ import { UpdateTaskDto } from './dto/update-task.dto';
 import { TasksService } from './tasks.service';
 import { ApiErrors } from '../../common/decorators/api-errors.decorator';
 import { MessageResponseDto } from '../../common/dto/message-response.dto';
+import { MoveTaskDto } from './dto/move-task.dto';
 import { TaskDetailsResponseDto } from './dto/task-details-response.dto';
+import { TaskHistoryPageDto } from './dto/task-history-page.dto';
+import { TaskHistoryQueryDto } from './dto/task-history-query.dto';
 import { TaskListResponseDto } from './dto/task-list-response.dto';
 import { TaskResponseDto } from './dto/task-response.dto';
 import { ApiUuidParams } from '../../common/decorators/api-uuid-params.decorator';
@@ -60,7 +63,9 @@ export class TasksController {
 
   @Get('projects/:projectId/tasks')
   @ApiOperation({
-    summary: 'Отримати список задач проєкту з фільтрацією та пагінацією',
+    summary: 'Задачі проєкту: фільтри, пошук, cursor-пагінація',
+    description:
+      'Відсортовані за position (порядок карток у колонці). Наступна сторінка — з cursor = meta.nextCursor.',
   })
   @ApiUuidParams('projectId')
   @ApiOkResponse({ type: TaskListResponseDto })
@@ -73,7 +78,7 @@ export class TasksController {
   }
 
   @Get('tasks/:id')
-  @ApiOperation({ summary: 'Отримати деталі задачі та історію її змін' })
+  @ApiOperation({ summary: 'Отримати деталі задачі' })
   @ApiUuidParams('id')
   @ApiOkResponse({ type: TaskDetailsResponseDto })
   findOne(
@@ -81,6 +86,36 @@ export class TasksController {
     @CurrentUser() user: UserResponseDto,
   ) {
     return this.tasksService.findOne(id, user.id);
+  }
+
+  @Get('tasks/:id/history')
+  @ApiOperation({
+    summary: 'Історія змін задачі (новіші першими, cursor-пагінація)',
+  })
+  @ApiUuidParams('id')
+  @ApiOkResponse({ type: TaskHistoryPageDto })
+  findHistory(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: UserResponseDto,
+    @Query() query: TaskHistoryQueryDto,
+  ) {
+    return this.tasksService.findHistory(id, user.id, query);
+  }
+
+  @Patch('tasks/:id/position')
+  @ApiOperation({
+    summary: 'Перемістити картку (drag & drop): колонка й місце в ній',
+    description:
+      'Ставить задачу в колонку status одразу під afterTaskId (null — на верх). Зміна статусу пишеться в історію.',
+  })
+  @ApiUuidParams('id')
+  @ApiOkResponse({ type: TaskResponseDto })
+  move(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: UserResponseDto,
+    @Body() dto: MoveTaskDto,
+  ) {
+    return this.tasksService.move(id, user.id, dto);
   }
 
   @Patch('tasks/:id')

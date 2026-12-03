@@ -1,20 +1,26 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { PAGINATION } from '../constants';
 
-export class PaginationQueryDto {
+
+export class CursorPaginationQueryDto {
   @ApiPropertyOptional({
-    default: PAGINATION.defaultPage,
-    minimum: 1,
-    maximum: PAGINATION.maxPage,
+    description: 'meta.nextCursor попередньої сторінки; без нього — перша',
   })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(PAGINATION.maxPage)
-  page: number = PAGINATION.defaultPage;
+  @IsString()
+  @MaxLength(PAGINATION.maxCursorLength)
+  @Matches(/^[A-Za-z0-9_-]+$/, { message: 'cursor must be base64url' })
+  cursor?: string;
 
   @ApiPropertyOptional({
     default: PAGINATION.defaultLimit,
@@ -27,4 +33,16 @@ export class PaginationQueryDto {
   @Min(1)
   @Max(PAGINATION.maxLimit)
   limit: number = PAGINATION.defaultLimit;
+}
+
+export class CursorPageMetaDto {
+  @ApiProperty()
+  limit!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Курсор наступної сторінки; null — це остання',
+  })
+  nextCursor!: string | null;
 }

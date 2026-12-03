@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -11,8 +10,6 @@ import { MANAGER_ROLES, OWNER_ROLES } from '../../common/constants';
 import { MessageResponseDto } from '../../common/dto/message-response.dto';
 import { WorkspaceRole } from '../../generated/prisma/client';
 import { TaskResponseDto } from '../tasks/dto/task-response.dto';
-import { UsersService } from '../users/users.service';
-import { InviteMemberDto } from './dto/invite-member.dto';
 import { UpdateMemberRoleDto } from './dto/update-member-role.dto';
 import { WorkspaceMemberResponseDto } from './dto/workspace-member-response.dto';
 import {
@@ -23,6 +20,10 @@ import {
   TASKS_UNASSIGNED,
   TasksUnassignedEvent,
 } from './events/tasks-unassigned.event';
+import {
+  MEMBERSHIP_CHANGED,
+  MembershipChangedEvent,
+} from './events/membership-changed.event';
 import { WorkspaceAccessService } from './workspace-access.service';
 import { WorkspaceMembersRepository } from './workspace-members.repository';
 
@@ -33,41 +34,8 @@ export class WorkspaceMembersService {
   constructor(
     private readonly membersRepository: WorkspaceMembersRepository,
     private readonly access: WorkspaceAccessService,
-    private readonly usersService: UsersService,
     private readonly events: EventEmitter2,
   ) {}
-
-  async invite(workspaceId: string, actorId: string, dto: InviteMemberDto) {
-    const actor = await this.access.assertRole(
-      workspaceId,
-      actorId,
-      MANAGER_ROLES,
-    );
-    const role = dto.role ?? WorkspaceRole.MEMBER;
-    if (role === WorkspaceRole.ADMIN && actor.role !== WorkspaceRole.OWNER) {
-      throw new ForbiddenException(
-        'Only the workspace owner can invite admins',
-      );
-    }
-
-    const invitedUser = await this.usersService.findByEmail(dto.email);
-    if (!invitedUser) {
-      throw new NotFoundException('User with this email is not registered');
-    }
-    if (await this.access.isMember(workspaceId, invitedUser.id)) {
-      throw new ConflictException('User is already a member of this workspace');
-    }
-
-    const member = await this.membersRepository.add(
-      workspaceId,
-      invitedUser.id,
-      role,
-    );
-    this.logger.log(
-      `Member added: user ${invitedUser.id} as ${role} to workspace ${workspaceId} by ${actorId}`,
-    );
-    return WorkspaceMemberResponseDto.from(member);
-  }
 
   async updateRole(
     workspaceId: string,
@@ -90,6 +58,7 @@ export class WorkspaceMembersService {
     this.logger.log(
       `Role changed: user ${targetUserId} is now ${dto.role} in workspace ${workspaceId} by ${actorId}`,
     );
+    await this.notifyMembers(workspaceId);
     return WorkspaceMemberResponseDto.from(member);
   }
 
@@ -129,7 +98,17 @@ export class WorkspaceMembersService {
         isSelfLeave ? 'left' : 'removed',
       ),
     );
+    await this.notifyMembers(workspaceId);
     return MessageResponseDto.of('Member removed successfully');
+  }
+
+ 
+  private async notifyMembers(workspaceId: string) {
+    const userIds = await this.membersRepository.findUserIds(workspaceId);
+    this.events.emit(
+      MEMBERSHIP_CHANGED,
+      new MembershipChangedEvent(workspaceId, userIds),
+    );
   }
 
   private assertCanRemove(actorRole: WorkspaceRole, targetRole: WorkspaceRole) {

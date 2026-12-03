@@ -6,12 +6,10 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
-  Post,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
-  ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -21,7 +19,6 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { MessageResponseDto } from '../../common/dto/message-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UserResponseDto } from '../users/dto/user-response.dto';
-import { InviteMemberDto } from './dto/invite-member.dto';
 import { UpdateMemberRoleDto } from './dto/update-member-role.dto';
 import { WorkspaceMemberResponseDto } from './dto/workspace-member-response.dto';
 import { WorkspaceMembersService } from './workspace-members.service';
@@ -40,19 +37,6 @@ import { ApiUuidParams } from '../../common/decorators/api-uuid-params.decorator
 @Controller('workspaces/:id/members')
 export class WorkspaceMembersController {
   constructor(private readonly membersService: WorkspaceMembersService) {}
-
-  @Post()
-  @ApiOperation({ summary: 'Запросити користувача у воркспейс за email' })
-  @ApiUuidParams('id')
-  @ApiCreatedResponse({ type: WorkspaceMemberResponseDto })
-  @ApiErrors(HttpStatus.CONFLICT)
-  invite(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: UserResponseDto,
-    @Body() dto: InviteMemberDto,
-  ) {
-    return this.membersService.invite(id, user.id, dto);
-  }
 
   @Patch(':userId')
   @ApiOperation({ summary: 'Змінити роль учасника (тільки OWNER)' })

@@ -1,34 +1,23 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { CursorPageMetaDto } from '../../../common/dto/pagination.dto';
 import { TaskResponseDto, type TaskSource } from './task-response.dto';
 
-export class PaginationMetaDto {
-  @ApiProperty()
+export class TaskListMetaDto extends CursorPageMetaDto {
+  @ApiProperty({ description: 'Скільки задач відповідає фільтрам загалом' })
   total!: number;
-
-  @ApiProperty()
-  page!: number;
-
-  @ApiProperty()
-  limit!: number;
-
-  @ApiProperty()
-  totalPages!: number;
 }
 
 export class TaskListResponseDto {
   @ApiProperty({ type: [TaskResponseDto] })
   items!: TaskResponseDto[];
 
-  @ApiProperty({ type: PaginationMetaDto })
-  meta!: PaginationMetaDto;
+  @ApiProperty({ type: TaskListMetaDto })
+  meta!: TaskListMetaDto;
 
-  static from(
-    items: TaskSource[],
-    { total, page, limit }: Omit<PaginationMetaDto, 'totalPages'>,
-  ): TaskListResponseDto {
+  static from(items: TaskSource[], meta: TaskListMetaDto): TaskListResponseDto {
     return Object.assign(new TaskListResponseDto(), {
       items: items.map((task) => TaskResponseDto.from(task)),
-      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+      meta,
     });
   }
 }

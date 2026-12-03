@@ -16,6 +16,7 @@ export interface TaskSource {
   priority: TaskPriority;
   assigneeId: string | null;
   deadline: Date | null;
+  position: number;
   createdAt: Date;
   updatedAt: Date;
   assignee: UserSummaryDto | null;
@@ -47,6 +48,11 @@ export class TaskResponseDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   deadline!: Date | null;
 
+  @ApiProperty({
+    description: 'Порядок у колонці статусу (за зростанням)',
+  })
+  position!: number;
+
   @ApiProperty()
   createdAt!: Date;
 
@@ -69,6 +75,7 @@ export class TaskResponseDto {
       priority: task.priority,
       assigneeId: task.assigneeId,
       deadline: task.deadline,
+      position: task.position,
       createdAt: task.createdAt,
       updatedAt: task.updatedAt,
       assignee: task.assignee && UserSummaryDto.from(task.assignee),

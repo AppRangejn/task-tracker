@@ -9,3 +9,8 @@ export const JWT_PLACEHOLDER_MARKERS = [
   'change-me',
   'local-dev-',
 ] as const;
+
+
+export const REFRESH_COOKIE = 'refresh_token';
+
+export const CSRF_HEADER = 'x-csrf-protection';

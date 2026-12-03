@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { WorkspaceRole } from '../../generated/prisma/client';
 import {
@@ -13,7 +9,10 @@ import {
   TASKS_UNASSIGNED,
   TasksUnassignedEvent,
 } from './events/tasks-unassigned.event';
-import { UsersService } from '../users/users.service';
+import {
+  MEMBERSHIP_CHANGED,
+  MembershipChangedEvent,
+} from './events/membership-changed.event';
 import { WorkspaceAccessService } from './workspace-access.service';
 import { WorkspaceMembersRepository } from './workspace-members.repository';
 import { WorkspaceMembersService } from './workspace-members.service';
@@ -31,42 +30,19 @@ describe('WorkspaceMembersService permissions', () => {
     find: jest.fn((_workspaceId: string, userId: string) =>
       Promise.resolve(roles[userId] ? { userId, role: roles[userId] } : null),
     ),
-    add: jest.fn(),
     updateRole: jest.fn(),
+    findUserIds: jest.fn().mockResolvedValue(['owner', 'admin']),
     remove: jest.fn().mockResolvedValue([]),
   };
-  const users = { findByEmail: jest.fn() };
   const events = { emit: jest.fn() };
   const typedRepository = repository as unknown as WorkspaceMembersRepository;
   const service = new WorkspaceMembersService(
     typedRepository,
     new WorkspaceAccessService(typedRepository),
-    users as unknown as UsersService,
     events as unknown as EventEmitter2,
   );
 
   beforeEach(() => jest.clearAllMocks());
-
-  it.each(['member', 'outsider'])('forbids %s to invite', async (actor) => {
-    await expect(
-      service.invite('ws', actor, { email: 'x@example.com' }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(repository.add).not.toHaveBeenCalled();
-  });
-
-  it('forbids an admin to invite another admin', async () => {
-    await expect(
-      service.invite('ws', 'admin', { email: 'x@example.com', role: ADMIN }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-  });
-
-  it('rejects inviting an existing member with 409', async () => {
-    users.findByEmail.mockResolvedValue({ id: 'member' });
-
-    await expect(
-      service.invite('ws', 'owner', { email: 'x@example.com' }),
-    ).rejects.toBeInstanceOf(ConflictException);
-  });
 
   it('lets only the owner change roles', async () => {
     await expect(
@@ -168,5 +144,30 @@ describe('WorkspaceMembersService permissions', () => {
       TASKS_UNASSIGNED,
       expect.anything(),
     );
+  });
+
+  it('tells the remaining members that the member list changed', async () => {
+    repository.updateRole.mockResolvedValueOnce({
+      workspaceId: 'ws',
+      userId: 'admin',
+      role: MEMBER,
+      joinedAt: new Date(),
+      user: { id: 'admin', email: 'admin@example.com', name: 'Admin' },
+    });
+    await service.remove('ws', 'owner', 'member');
+    await service.updateRole('ws', 'owner', 'admin', { role: MEMBER });
+
+    expect(
+      events.emit.mock.calls.filter(([name]) => name === MEMBERSHIP_CHANGED),
+    ).toEqual([
+      [
+        MEMBERSHIP_CHANGED,
+        new MembershipChangedEvent('ws', ['owner', 'admin']),
+      ],
+      [
+        MEMBERSHIP_CHANGED,
+        new MembershipChangedEvent('ws', ['owner', 'admin']),
+      ],
+    ]);
   });
 });

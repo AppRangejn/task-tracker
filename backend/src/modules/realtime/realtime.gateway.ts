@@ -33,7 +33,7 @@ import { JoinProjectDto } from './dto/join-project.dto';
 import { SocketAuthService } from './socket-auth.service';
 import type { AuthenticatedSocket } from './socket-auth.service';
 
-/** Payload of the `exception` event the client receives. */
+
 const wsError = (
   code: (typeof WS_ERROR_CODES)[keyof typeof WS_ERROR_CODES],
   message: string,
@@ -60,7 +60,7 @@ export class RealtimeGateway
   server!: Namespace;
 
   private readonly logger = new Logger(RealtimeGateway.name);
-  /** Disconnects each socket when the access token it connected with expires. */
+
   private readonly expiryTimers = new Map<string, NodeJS.Timeout>();
 
   constructor(
@@ -116,9 +116,7 @@ export class RealtimeGateway
       [projectId]: workspaceId,
     };
 
-    // Check again now that the room is recorded: a removal that committed
-    // after the first check either fails this one, or its revoke sweep runs
-    // after this point and finds the room in client.data.projects.
+
     try {
       await this.assertCanJoin(projectId, userId);
     } catch (error) {
@@ -145,10 +143,7 @@ export class RealtimeGateway
     };
   }
 
-  /**
-   * Removes the users' sockets from the project rooms of the workspace and
-   * tells their clients that access is gone.
-   */
+
   async revokeWorkspaceAccess(
     workspaceId: string,
     userIds: string[],
@@ -171,7 +166,7 @@ export class RealtimeGateway
     );
   }
 
-  /** Tells the clients on the project board that it is gone and empties the room. */
+  
   async closeProject(projectId: string, workspaceId: string) {
     const room = projectRoom(projectId);
     this.server
@@ -184,7 +179,14 @@ export class RealtimeGateway
     this.logger.log(`Realtime room closed: project ${projectId}`);
   }
 
-  /** Disconnects every socket of the user, e.g. after logout. */
+  notifyUsers(userIds: string[], event: string, payload: object) {
+    if (userIds.length === 0) return;
+    this.server
+      .to(userIds.map((userId) => userRoom(userId)))
+      .emit(event, payload);
+  }
+
+
   disconnectUser(userId: string) {
     this.server.in(userRoom(userId)).disconnectSockets(true);
     this.logger.log(`Realtime sockets disconnected: user ${userId}`);
@@ -217,7 +219,7 @@ export class RealtimeGateway
     this.expiryTimers.set(client.id, timer);
   }
 
-  /** Returns the project's workspace, or throws a WsException with a code. */
+
   private async assertCanJoin(projectId: string, userId: string) {
     try {
       const { workspaceId } =

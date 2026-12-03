@@ -8,11 +8,14 @@ export const WS_EVENTS = {
   taskCreated: 'task.created',
   taskUpdated: 'task.updated',
   taskDeleted: 'task.deleted',
+  tasksReordered: 'tasks.reordered',
   commentAdded: 'task.comment_added',
   commentUpdated: 'task.comment_updated',
   commentDeleted: 'task.comment_deleted',
   accessRevoked: 'workspace.access_revoked',
   projectDeleted: 'project.deleted',
+  membersChanged: 'workspace.members_changed',
+  invitationsChanged: 'invitations.changed',
   sessionExpired: 'session.expired',
 } as const;
 

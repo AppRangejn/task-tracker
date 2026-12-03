@@ -16,10 +16,17 @@ import {
   WORKSPACE_ACCESS_REVOKED,
   WorkspaceAccessRevokedEvent,
 } from '../workspaces/events/workspace-access-revoked.event';
+import { WS_EVENTS } from '../../common/constants';
+import {
+  INVITATIONS_CHANGED,
+  InvitationsChangedEvent,
+  MEMBERSHIP_CHANGED,
+  MembershipChangedEvent,
+} from '../workspaces/events/membership-changed.event';
 import { RealtimeEventsService } from './realtime-events.service';
 import { RealtimeGateway } from './realtime.gateway';
 
-/** Turns domain events from modules that can't depend on realtime into socket events. */
+
 @Injectable()
 export class RealtimeListener {
   constructor(
@@ -34,6 +41,18 @@ export class RealtimeListener {
     reason,
   }: WorkspaceAccessRevokedEvent) {
     await this.gateway.revokeWorkspaceAccess(workspaceId, userIds, reason);
+  }
+
+  @OnEvent(MEMBERSHIP_CHANGED, { suppressErrors: true })
+  onMembershipChanged({ workspaceId, userIds }: MembershipChangedEvent) {
+    this.gateway.notifyUsers(userIds, WS_EVENTS.membersChanged, {
+      workspaceId,
+    });
+  }
+
+  @OnEvent(INVITATIONS_CHANGED, { suppressErrors: true })
+  onInvitationsChanged({ userIds }: InvitationsChangedEvent) {
+    this.gateway.notifyUsers(userIds, WS_EVENTS.invitationsChanged, {});
   }
 
   @OnEvent(TASKS_UNASSIGNED, { suppressErrors: true })

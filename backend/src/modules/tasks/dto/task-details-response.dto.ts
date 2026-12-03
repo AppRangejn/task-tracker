@@ -1,8 +1,4 @@
 import { ApiProperty } from '@nestjs/swagger';
-import {
-  TaskHistoryResponseDto,
-  type TaskHistorySource,
-} from './task-history-response.dto';
 import { TaskResponseDto, type TaskSource } from './task-response.dto';
 
 export class TaskProjectDto {
@@ -16,37 +12,18 @@ export class TaskProjectDto {
   name!: string;
 }
 
+/** A task with its project; the change log is paged at /tasks/:id/history. */
 export class TaskDetailsResponseDto extends TaskResponseDto {
   @ApiProperty({ type: TaskProjectDto })
   project!: TaskProjectDto;
 
-  @ApiProperty({
-    type: [TaskHistoryResponseDto],
-    description: 'Останні зміни всіх полів (новіші першими)',
-  })
-  history!: TaskHistoryResponseDto[];
-
-  @ApiProperty({
-    type: [TaskHistoryResponseDto],
-    description: 'Останні зміни статусу (новіші першими)',
-  })
-  statusHistory!: TaskHistoryResponseDto[];
-
   static from(
-    task: TaskSource & {
-      project: TaskProjectDto;
-      history: TaskHistorySource[];
-      statusHistory: TaskHistorySource[];
-    },
+    task: TaskSource & { project: TaskProjectDto },
   ): TaskDetailsResponseDto {
     const { id, workspaceId, name } = task.project;
     return Object.assign(new TaskDetailsResponseDto(), {
       ...TaskResponseDto.from(task),
       project: { id, workspaceId, name },
-      history: task.history.map((entry) => TaskHistoryResponseDto.from(entry)),
-      statusHistory: task.statusHistory.map((entry) =>
-        TaskHistoryResponseDto.from(entry),
-      ),
     });
   }
 }

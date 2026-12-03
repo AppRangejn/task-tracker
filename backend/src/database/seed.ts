@@ -7,7 +7,7 @@ import {
   TaskStatus,
   WorkspaceRole,
 } from '../generated/prisma/client';
-import { BCRYPT_ROUNDS } from '../common/constants';
+import { BCRYPT_ROUNDS, TASK_POSITION_GAP } from '../common/constants';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -133,12 +133,17 @@ async function seed() {
     },
   ];
 
-  for (const task of tasks) {
+  for (const [index, task] of tasks.entries()) {
     const { id, ...data } = task;
     await prisma.task.upsert({
       where: { id },
       update: {},
-      create: { ...data, id, projectId: project.id },
+      create: {
+        ...data,
+        id,
+        projectId: project.id,
+        position: (index + 1) * TASK_POSITION_GAP,
+      },
     });
   }
 }

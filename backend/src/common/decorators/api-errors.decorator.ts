@@ -8,6 +8,7 @@ const DESCRIPTIONS: Partial<Record<HttpStatus, string>> = {
   [HttpStatus.FORBIDDEN]: 'Недостатньо прав',
   [HttpStatus.NOT_FOUND]: 'Не знайдено',
   [HttpStatus.CONFLICT]: 'Дублікат',
+  [HttpStatus.GONE]: 'Термін дії минув',
   [HttpStatus.TOO_MANY_REQUESTS]: 'Перевищено ліміт запитів',
   [HttpStatus.SERVICE_UNAVAILABLE]: 'Залежність недоступна',
 };

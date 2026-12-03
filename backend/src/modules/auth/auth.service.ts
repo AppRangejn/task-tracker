@@ -11,7 +11,7 @@ import { BCRYPT_ROUNDS } from '../../common/constants';
 import { MessageResponseDto } from '../../common/dto/message-response.dto';
 import { UserResponseDto } from '../users/dto/user-response.dto';
 import { UsersService } from '../users/users.service';
-import { AuthResponseDto } from './dto/auth-response.dto';
+import { AuthResponseDto, IssuedTokens } from './dto/auth-response.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import {
@@ -19,6 +19,12 @@ import {
   UserLoggedOutEvent,
 } from './events/user-logged-out.event';
 import { TokenService } from './token.service';
+
+export interface AuthSession {
+  body: AuthResponseDto;
+  refreshToken: string;
+  refreshExpiresAt: Date;
+}
 
 @Injectable()
 export class AuthService {
@@ -34,7 +40,7 @@ export class AuthService {
     private readonly events: EventEmitter2,
   ) {}
 
-  async register(dto: RegisterDto): Promise<AuthResponseDto> {
+  async register(dto: RegisterDto): Promise<AuthSession> {
     const existing = await this.usersService.findByEmail(dto.email);
     if (existing) {
       throw new ConflictException('User with this email already exists');
@@ -52,7 +58,7 @@ export class AuthService {
     return this.authenticate(user);
   }
 
-  async login(dto: LoginDto): Promise<AuthResponseDto> {
+  async login(dto: LoginDto): Promise<AuthSession> {
     const credentials = await this.usersService.findAuthCredentialsByEmail(
       dto.email,
     );
@@ -70,7 +76,10 @@ export class AuthService {
     return this.authenticate(user);
   }
 
-  async refresh(refreshToken: string): Promise<AuthResponseDto> {
+  async refresh(refreshToken: string | undefined): Promise<AuthSession> {
+    if (!refreshToken) {
+      throw new UnauthorizedException('Refresh token is missing');
+    }
     const payload = await this.tokenService.verifyRefresh(refreshToken);
     if (!payload) {
       throw new UnauthorizedException('Invalid or expired refresh token');
@@ -92,8 +101,9 @@ export class AuthService {
     return this.authenticate(user, payload.fid);
   }
 
-  async logout(refreshToken: string): Promise<MessageResponseDto> {
-    const payload = await this.tokenService.verifyRefresh(refreshToken);
+  async logout(refreshToken: string | undefined): Promise<MessageResponseDto> {
+    const payload =
+      refreshToken && (await this.tokenService.verifyRefresh(refreshToken));
     if (payload) {
       await this.tokenService.revoke(payload);
       this.events.emit(USER_LOGGED_OUT, new UserLoggedOutEvent(payload.sub));
@@ -102,10 +112,15 @@ export class AuthService {
     return MessageResponseDto.of('Logged out successfully');
   }
 
-  private async authenticate(user: UserResponseDto, familyId?: string) {
-    return AuthResponseDto.from(
-      user,
-      await this.tokenService.issue(user, familyId),
-    );
+  private async authenticate(
+    user: UserResponseDto,
+    familyId?: string,
+  ): Promise<AuthSession> {
+    const tokens: IssuedTokens = await this.tokenService.issue(user, familyId);
+    return {
+      body: AuthResponseDto.from(user, tokens.accessToken),
+      refreshToken: tokens.refreshToken,
+      refreshExpiresAt: tokens.refreshExpiresAt,
+    };
   }
 }

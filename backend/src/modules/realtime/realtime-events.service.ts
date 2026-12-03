@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { projectRoom, WS_EVENTS } from '../../common/constants';
+import { TaskStatus } from '../../generated/prisma/client';
 import { CommentResponseDto } from '../tasks/dto/comment-response.dto';
 import { TaskResponseDto } from '../tasks/dto/task-response.dto';
 import { RealtimeGateway } from './realtime.gateway';
@@ -14,6 +15,10 @@ export class RealtimeEventsService {
 
   taskUpdated(task: TaskResponseDto) {
     this.publish(task.projectId, WS_EVENTS.taskUpdated, task);
+  }
+
+  tasksReordered(projectId: string, status: TaskStatus) {
+    this.publish(projectId, WS_EVENTS.tasksReordered, { projectId, status });
   }
 
   taskDeleted(projectId: string, taskId: string) {

@@ -17,7 +17,7 @@ import { TasksService } from './tasks.service';
 
 type Repo = TasksRepository;
 type FoundTask = NonNullable<Awaited<ReturnType<Repo['findWithWorkspace']>>>;
-/** What create and update return. */
+
 type SavedTask = Awaited<ReturnType<Repo['create']>>;
 type UpdatePlan = Parameters<Repo['updateWithHistory']>[1];
 type Member = Awaited<ReturnType<WorkspaceAccessService['assertMember']>>;
@@ -34,7 +34,10 @@ describe('TasksService', () => {
     Pick<WorkspaceAccessService, 'assertMember' | 'isMember'>
   >;
   let events: jest.Mocked<
-    Pick<RealtimeEventsService, 'taskCreated' | 'taskUpdated' | 'taskDeleted'>
+    Pick<
+      RealtimeEventsService,
+      'taskCreated' | 'taskUpdated' | 'taskDeleted' | 'tasksReordered'
+    >
   >;
 
   const deadline = new Date('2026-12-15T18:00:00.000Z');
@@ -47,6 +50,7 @@ describe('TasksService', () => {
     priority: TaskPriority.LOW,
     assigneeId: 'assignee-id',
     deadline,
+    position: 1024,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -87,6 +91,7 @@ describe('TasksService', () => {
       taskCreated: jest.fn(),
       taskUpdated: jest.fn(),
       taskDeleted: jest.fn(),
+      tasksReordered: jest.fn(),
     };
 
     service = new TasksService(
@@ -143,26 +148,47 @@ describe('TasksService', () => {
   });
 
   describe('update', () => {
-    /** Current row inside the transaction (may differ from the access read). */
     let lockedRow: typeof foundTask;
     let assigneeIsMember: jest.Mock<Promise<boolean>, [string]>;
+    let context: Parameters<UpdatePlan>[1];
+    let topPosition: jest.Mock<Promise<number>, [TaskStatus]>;
+    let positionAfter: jest.Mock<Promise<number>, [TaskStatus, string | null]>;
     let plans: Awaited<ReturnType<UpdatePlan>>[];
+    let reordered: TaskStatus | null;
 
     beforeEach(() => {
       lockedRow = foundTask;
+      reordered = null;
       assigneeIsMember = jest
         .fn<Promise<boolean>, [string]>()
         .mockResolvedValue(true);
+      topPosition = jest
+        .fn<Promise<number>, [TaskStatus]>()
+        .mockResolvedValue(-1024);
+      positionAfter = jest
+        .fn<Promise<number>, [TaskStatus, string | null]>()
+        .mockResolvedValue(1536);
+      context = {
+        isWorkspaceMember: assigneeIsMember,
+        topPosition,
+        positionAfter,
+      };
       plans = [];
       tasksRepository.updateWithHistory.mockImplementation(
         async (_taskId, plan) => {
-          const result = await plan(lockedRow, assigneeIsMember);
+          const result = await plan(lockedRow, context);
           plans.push(result);
           const { data, history } = result;
+          const changed =
+            history.length > 0 ||
+            (data.position !== undefined &&
+              data.position !== lockedRow.position);
           return {
-            task: { ...savedTask, ...lockedRow, ...(history.length && data) },
+            task: { ...savedTask, ...lockedRow, ...(changed && data) },
             history,
-          } as Awaited<ReturnType<Repo['updateWithHistory']>>;
+            changed,
+            reordered,
+          } as unknown as Awaited<ReturnType<Repo['updateWithHistory']>>;
         },
       );
     });
@@ -171,7 +197,7 @@ describe('TasksService', () => {
       await expect(
         service.update('task-id', 'user-id', {
           status: TaskStatus.IN_PROGRESS,
-          priority: TaskPriority.LOW, // unchanged -> no history entry
+          priority: TaskPriority.LOW, 
         }),
       ).resolves.toMatchObject({ status: TaskStatus.IN_PROGRESS });
 
@@ -194,7 +220,7 @@ describe('TasksService', () => {
     });
 
     it('diffs against the row locked in the transaction, not a stale read', async () => {
-      // Another user moved the task to DONE after the access check read TODO.
+
       lockedRow = { ...foundTask, status: TaskStatus.DONE };
 
       await expect(
@@ -256,6 +282,83 @@ describe('TasksService', () => {
       });
 
       expect(plans[0].history).toEqual([]);
+      expect(events.taskUpdated).not.toHaveBeenCalled();
+    });
+
+    it('puts a card moved to another status from the form on top of that column', async () => {
+      await service.update('task-id', 'user-id', {
+        status: TaskStatus.DONE,
+      });
+
+      expect(topPosition).toHaveBeenCalledWith(TaskStatus.DONE);
+      expect(plans[0].data).toEqual(
+        expect.objectContaining({ status: TaskStatus.DONE, position: -1024 }),
+      );
+    });
+
+    it('keeps the position when the status does not change', async () => {
+      await service.update('task-id', 'user-id', { title: 'Renamed task' });
+
+      expect(topPosition).not.toHaveBeenCalled();
+      expect(plans[0].data).not.toHaveProperty('position');
+    });
+
+    it('moves a card below another one and records the status change', async () => {
+      await expect(
+        service.move('task-id', 'user-id', {
+          status: TaskStatus.DONE,
+          afterTaskId: 'anchor-id',
+        }),
+      ).resolves.toMatchObject({ status: TaskStatus.DONE, position: 1536 });
+
+      expect(positionAfter).toHaveBeenCalledWith(TaskStatus.DONE, 'anchor-id');
+      expect(plans[0].history).toEqual([
+        expect.objectContaining({
+          field: 'status',
+          oldValue: TaskStatus.TODO,
+          newValue: TaskStatus.DONE,
+        }),
+      ]);
+      expect(events.taskUpdated).toHaveBeenCalledWith(
+        expect.objectContaining({ position: 1536 }),
+      );
+    });
+
+    it('reorders inside a column without a history entry', async () => {
+      await service.move('task-id', 'user-id', {
+        status: TaskStatus.TODO,
+        afterTaskId: null,
+      });
+
+      expect(positionAfter).toHaveBeenCalledWith(TaskStatus.TODO, null);
+      expect(plans[0].history).toEqual([]);
+      expect(events.taskUpdated).toHaveBeenCalledWith(
+        expect.objectContaining({ position: 1536 }),
+      );
+    });
+
+    it('tells clients to reload a column that had to be renumbered', async () => {
+      reordered = TaskStatus.TODO;
+
+      await service.move('task-id', 'user-id', {
+        status: TaskStatus.TODO,
+        afterTaskId: 'anchor-id',
+      });
+
+      expect(events.tasksReordered).toHaveBeenCalledWith(
+        'project-id',
+        TaskStatus.TODO,
+      );
+    });
+
+    it('does not emit when a card is dropped where it already was', async () => {
+      positionAfter.mockResolvedValue(lockedRow.position);
+
+      await service.move('task-id', 'user-id', {
+        status: TaskStatus.TODO,
+        afterTaskId: 'anchor-id',
+      });
+
       expect(events.taskUpdated).not.toHaveBeenCalled();
     });
 

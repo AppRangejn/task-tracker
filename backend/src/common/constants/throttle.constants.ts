@@ -5,3 +5,5 @@ export const THROTTLE = {
   credentials: { ttl: WINDOW_MS, limit: 5 },
   refresh: { ttl: WINDOW_MS, limit: 20 },
 } as const;
+
+export const THROTTLE_KEY_PREFIX = 'throttle';

@@ -17,7 +17,7 @@ export const TRACKED_FIELDS = [
   'deadline',
 ] as const;
 
-type TrackedField = (typeof TRACKED_FIELDS)[number];
+export type TrackedField = (typeof TRACKED_FIELDS)[number];
 
 const serialize = (value: HistoryValue): string | null =>
   value instanceof Date ? value.toISOString() : value;

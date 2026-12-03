@@ -1,27 +1,23 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { UserResponseDto } from '../../users/dto/user-response.dto';
 
-export class TokenPairDto {
+export interface IssuedTokens {
+  accessToken: string;
+  refreshToken: string;
+  refreshExpiresAt: Date;
+}
+
+export class AuthResponseDto {
   @ApiProperty({
-    description: 'Короткоживучий JWT для заголовка Authorization: Bearer',
+    description:
+      'Короткоживучий JWT для заголовка Authorization: Bearer. Refresh-токен приходить у httpOnly-cookie.',
   })
   accessToken!: string;
 
-  @ApiProperty({
-    description: 'Одноразовий токен для POST /auth/refresh та /auth/logout',
-  })
-  refreshToken!: string;
-}
-
-export class AuthResponseDto extends TokenPairDto {
   @ApiProperty({ type: UserResponseDto })
   user!: UserResponseDto;
 
-  static from(user: UserResponseDto, tokens: TokenPairDto): AuthResponseDto {
-    return Object.assign(new AuthResponseDto(), {
-      user,
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
-    });
+  static from(user: UserResponseDto, accessToken: string): AuthResponseDto {
+    return Object.assign(new AuthResponseDto(), { user, accessToken });
   }
 }

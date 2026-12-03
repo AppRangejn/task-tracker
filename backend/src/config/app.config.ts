@@ -7,6 +7,7 @@ export default registerAs('app', () => {
   const corsOrigin = process.env.CORS_ORIGIN;
   const swaggerEnabled = process.env.SWAGGER_ENABLED;
   const trustProxy = process.env.TRUST_PROXY?.trim();
+  const cookieSecure = process.env.COOKIE_SECURE;
 
   if (!port || !nodeEnv || !corsOrigin) {
     throw new Error('PORT, NODE_ENV, and CORS_ORIGIN must be defined in .env');
@@ -16,6 +17,9 @@ export default registerAs('app', () => {
   }
   if (swaggerEnabled && !['true', 'false'].includes(swaggerEnabled)) {
     throw new Error('SWAGGER_ENABLED must be true or false');
+  }
+  if (cookieSecure && !['true', 'false'].includes(cookieSecure)) {
+    throw new Error('COOKIE_SECURE must be true or false');
   }
 
   return {
@@ -29,6 +33,10 @@ export default registerAs('app', () => {
       ? swaggerEnabled === 'true'
       : nodeEnv !== 'production',
     trustProxy: parseTrustProxy(trustProxy),
+
+    cookieSecure: cookieSecure
+      ? cookieSecure === 'true'
+      : nodeEnv === 'production',
   };
 });
 

@@ -94,7 +94,8 @@ describe('AuthService', () => {
     await expect(bcrypt.compare('StrongPass123!', passwordHash)).resolves.toBe(
       true,
     );
-    expect(result.user).toBe(user);
+    expect(result.body.user).toBe(user);
+    expect(result.body).not.toHaveProperty('refreshToken');
     expect(redis.size).toBe(1);
   });
 
@@ -151,7 +152,7 @@ describe('AuthService', () => {
     await expect(service.refresh(refreshToken)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
-    // The legitimate newer token of the same login is revoked too.
+
     await expect(service.refresh(rotated.refreshToken)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
@@ -184,8 +185,7 @@ describe('AuthService', () => {
     await expect(
       service.refresh(await resign(config['jwt.accessSecret'])),
     ).rejects.toBeInstanceOf(UnauthorizedException);
-    // Control: the same payload signed with the refresh secret is accepted,
-    // so the rejection above is caused by the secret alone.
+
     await expect(
       service.refresh(await resign(config['jwt.refreshSecret'])),
     ).resolves.toBeDefined();

@@ -44,6 +44,20 @@ export class RedisService implements OnApplicationShutdown {
     return this.client.getdel(key);
   }
 
+  async evalNumbers(
+    script: string,
+    keys: string[],
+    args: (string | number)[],
+  ): Promise<number[]> {
+    const result = (await this.client.eval(
+      script,
+      keys.length,
+      ...keys,
+      ...args,
+    )) as number[];
+    return result.map(Number);
+  }
+
   async del(key: string): Promise<void> {
     await this.client.del(key);
   }

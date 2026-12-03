@@ -8,7 +8,7 @@ import {
   REFRESH_TOKEN_KEY_PREFIX,
 } from '../../common/constants';
 import { RedisService } from '../../infrastructure/redis/redis.service';
-import { TokenPairDto } from './dto/auth-response.dto';
+import { IssuedTokens } from './dto/auth-response.dto';
 import { RefreshTokenPayload } from './interfaces/jwt-payload.interface';
 
 @Injectable()
@@ -19,15 +19,11 @@ export class TokenService {
     private readonly redisService: RedisService,
   ) {}
 
-  /**
-   * Issues a token pair. Refresh tokens of one login share a family id
-   * (`fid`); only the newest token of a family is stored, so presenting an
-   * older one is detected as reuse and ends the whole family.
-   */
+
   async issue(
     user: { id: string; email: string },
     familyId: string = randomUUID(),
-  ): Promise<TokenPairDto> {
+  ): Promise<IssuedTokens> {
     const jti = randomUUID();
     const payload = { sub: user.id, email: user.email };
 
@@ -43,7 +39,11 @@ export class TokenService {
       Math.max(MIN_REDIS_TTL_SECONDS, exp - Math.floor(Date.now() / 1000)),
     );
 
-    return { accessToken, refreshToken };
+    return {
+      accessToken,
+      refreshToken,
+      refreshExpiresAt: new Date(exp * 1000),
+    };
   }
 
   async verifyRefresh(token: string): Promise<RefreshTokenPayload | null> {
@@ -63,11 +63,7 @@ export class TokenService {
     }
   }
 
-  /**
-   * Uses up the refresh token. Returns `'ok'` when it was the newest token of
-   * its family, `'reused'` when an older token was presented (the family is
-   * revoked), and `'revoked'` when the family no longer exists.
-   */
+
   async consume({
     sub,
     jti,
@@ -78,7 +74,6 @@ export class TokenService {
     return current === jti ? 'ok' : 'reused';
   }
 
-  /** Ends the token's family, even if a newer token of it was issued since. */
   async revoke({ sub, fid }: RefreshTokenPayload): Promise<void> {
     await this.redisService.del(this.getKey(sub, fid));
   }
